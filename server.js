@@ -611,7 +611,10 @@ app.post('/api/admin/login', (req, res) => {
 });
 
 // 启动服务器
-app.listen(PORT, () => {
-    console.log(`服务器运行在 http://localhost:${PORT}`);
-    console.log(`GITHUB_TOKEN 状态: ${GITHUB_TOKEN ? '已配置' : '未配置'}`);
-});
+if (process.env.VERCEL !== '1') {
+    app.listen(8080, () => {
+        console.log('Server running on http://localhost:8080');
+    });
+}
+
+module.exports = app;
