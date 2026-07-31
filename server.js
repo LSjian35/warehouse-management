@@ -615,3 +615,4 @@ app.listen(PORT, () => {
     console.log(`服务器运行在 http://localhost:${PORT}`);
     console.log(`GITHUB_TOKEN 状态: ${GITHUB_TOKEN ? '已配置' : '未配置'}`);
 });
+PORT
