@@ -612,8 +612,8 @@ app.post('/api/admin/login', (req, res) => {
 
 // 启动服务器
 if (process.env.VERCEL !== '1') {
-    app.listen(8080, () => {
-        console.log('Server running on http://localhost:8080');
+    app.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
     });
 }
 
