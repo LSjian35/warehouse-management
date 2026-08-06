@@ -522,6 +522,7 @@ app.post('/api/admin/login', (req, res) => {
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
+<<<<<<< HEAD
 
 // 本地开发时使用端口监听
 if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
@@ -530,3 +531,6 @@ if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
 }
 
 module.exports = app;
+=======
+PORT
+>>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
