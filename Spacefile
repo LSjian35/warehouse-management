@@ -1,0 +1,17 @@
+v: 0
+micros:
+  - name: warehouse-app
+    src: ./
+    engine: nodejs16
+    primary: true
+    commands:
+      - npm install
+    run: node server.js
+    public_routes:
+      - /*
+    presets:
+      env:
+        - name: GITHUB_TOKEN
+          description: GitHub Personal Access Token
+        - name: ADMIN_PASSWORD
+          description: Admin password

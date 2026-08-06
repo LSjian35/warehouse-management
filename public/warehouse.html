@@ -1054,6 +1054,10 @@
                 </button>
                 <div class="settings-popup" id="settingsPopup">
                     <div class="settings-popup-arrow"></div>
+                    <div class="settings-popup-item" onclick="openConfigPanel(); closeSettingsPopup();">
+                        <span class="popup-icon">🔧</span>
+                        <span class="popup-label">系统配置</span>
+                    </div>
                     <div class="settings-popup-item" onclick="openPersonalPanel(); closeSettingsPopup();">
                         <span class="popup-icon">🎨</span>
                         <span class="popup-label">个性化设置</span>
@@ -1147,9 +1151,11 @@
 
     <div class="toast-container" id="toastContainer"></div>
 
+    <!-- GitHub API 前端封装 -->
+    <script src="github-api.js"></script>
     <script>
         const API_BASE = '';
-        let isAdmin = localStorage.getItem('warehouse_admin') === 'true';
+        let isAdmin = false;
         let currentProject = null;
         let currentFolder = null;
         let selectedItems = [];
@@ -1174,37 +1180,54 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             updateAdminUI();
-            loadProjects();
             setupEventListeners();
             setView('details');
             // 延迟绑定 personal panel 的事件（HTML 在 script 之后）
             ['theme', 'font', 'density', 'sidebar', 'fontFamily'].forEach(bindPersonalOption);
             applyPersonalSettings(personalSettings);
             bindOverlayEvent();
+
+            // 检查配置并加载项目
+            const configCheck = GitHubAPI.checkConfig();
+            if (configCheck.ok) {
+                loadProjects();
+            } else {
+                showToast('系统配置不完整，请在 github-api.js 中填写配置', 'error');
+                // 仍然尝试加载（会显示空状态）
+                loadProjects();
+            }
           });
 
         function setupEventListeners() {
             const adminBtn = document.getElementById('adminBtn');
             adminBtn.addEventListener('click', async () => {
                 if (isAdmin) return;
+
+                // 检查配置是否完整
+                const configCheck = GitHubAPI.checkConfig();
+                if (!configCheck.ok) {
+                    showToast('系统配置不完整，请先配置 GitHub Token', 'error');
+                    openConfigPanel();
+                    return;
+                }
+
                 showPasswordModal('请输入管理员密码', async (pwd) => {
                     try {
-                        const res = await fetch('/api/admin/login', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ password: pwd })
-                        });
-                        const result = await res.json();
+                        const result = await GitHubAPI.login(pwd);
                         if (result.success) {
                             isAdmin = true;
-                            localStorage.setItem('warehouse_admin', 'true');
+                            window.adminModeEnabled = true;
                             updateAdminUI();
-                            showToast('已进入管理员模式', 'success');
+                            if (result.message) {
+                                showToast(result.message, 'warning');
+                            } else {
+                                showToast('已进入管理员模式', 'success');
+                            }
                         } else {
-                            showToast('密码错误', 'error');
+                            showToast(result.message || '密码错误', 'error');
                         }
                     } catch (e) {
-                        showToast('验证失败', 'error');
+                        showToast('验证失败: ' + e.message, 'error');
                     }
                 });
             });
@@ -1213,8 +1236,9 @@
                 if (isAdmin) {
                     showConfirmModal('确定要退出管理员模式吗?', () => {
                         isAdmin = false;
-                        localStorage.removeItem('warehouse_admin');
+                        GitHubAPI.logout();
                         updateAdminUI();
+                        showToast('已退出管理员模式', 'info');
                     });
                 }
             });
@@ -1229,7 +1253,7 @@
             document.addEventListener('keydown', (e) => {
                 if (e.target.tagName === 'INPUT') return;
                 if (e.key === 'Delete' || e.key === 'Backspace') {
-                    if (selectedItems.length > 0 && isAdmin) deleteSelected();
+                    if (selectedItems.length > 0 && hasWriteAccess()) deleteSelected();
                 }
                 if (e.key === 'Enter') {
                     if (selectedItems.length === 1) openItem(selectedItems[0]);
@@ -1254,7 +1278,7 @@
             document.getElementById('contentArea').addEventListener('contextmenu', (e) => {
                 const onItem = e.target.closest('.details-view tbody tr') || e.target.closest('.list-item') || e.target.closest('.icon-item');
                 if (onItem) return; // 子元素会处理自己的右键
-                if (!isAdmin) { e.preventDefault(); return; }
+                if (!hasWriteAccess()) { e.preventDefault(); return; }
                 showContextMenu(e, 'background', null);
             });
 
@@ -1334,87 +1358,102 @@
         }
 
         // ==================== API Helpers ====================
+        // ==================== GitHub API 路由层 ====================
         async function apiGet(url) {
             try {
-                const res = await fetch(API_BASE + url);
-                if (!res.ok) {
-                    const text = await res.text();
-                    let msg = `请求失败: ${res.status} ${res.statusText}`;
-                    try { const json = JSON.parse(text); if (json.error) msg += ' - ' + json.error; }
-                    catch(e) { if (text.includes('<!DOCTYPE') || text.includes('<html')) msg += ' (服务器返回了HTML错误页面，请检查后端是否正常运行)'; else if (text) msg += ' - ' + text.substring(0, 200); }
-                    console.error('[apiGet]', url, msg, text.substring(0, 500));
-                    throw new Error(msg);
+                let result;
+                if (url === '/api/projects') {
+                    result = await GitHubAPI.getProjects();
+                } else if (url.match(/^\/api\/projects\/(\d+)\/folders/)) {
+                    const match = url.match(/^\/api\/projects\/(\d+)\/folders/);
+                    const params = new URLSearchParams(url.split('?')[1] || '');
+                    result = await GitHubAPI.getFolders(match[1], params.get('parent_folder_id'));
+                } else if (url.match(/^\/api\/folders\/(\d+)$/)) {
+                    const match = url.match(/^\/api\/folders\/(\d+)$/);
+                    result = await GitHubAPI.getFolder(match[1]);
+                } else if (url.match(/^\/api\/files\?/)) {
+                    const params = new URLSearchParams(url.split('?')[1] || '');
+                    result = await GitHubAPI.getFiles(params.get('parent_id'), params.get('parent_type'));
+                } else if (url.match(/^\/api\/files\/(\d+)$/)) {
+                    const match = url.match(/^\/api\/files\/(\d+)$/);
+                    result = await GitHubAPI.getFile(match[1]);
+                } else if (url === '/api/health') {
+                    result = { status: 'ok', timestamp: new Date().toISOString() };
+                } else {
+                    throw new Error('未知API: ' + url);
                 }
-                return res.json();
+                return result;
             } catch (err) {
-                if (err.message && err.message.includes('请求失败')) throw err;
-                console.error('[apiGet] 网络错误', url, err.message);
-                throw new Error('网络请求失败，请检查网络连接: ' + err.message);
+                console.error('[apiGet]', url, err.message);
+                throw err;
             }
         }
 
         async function apiPost(url, data) {
             try {
-                const res = await fetch(API_BASE + url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-                if (!res.ok) {
-                    const text = await res.text();
-                    let msg = `请求失败: ${res.status} ${res.statusText}`;
-                    try { const json = JSON.parse(text); if (json.error) msg += ' - ' + json.error; }
-                    catch(e) { if (text) msg += ' - ' + text.substring(0, 200); }
-                    console.error('[apiPost]', url, msg);
-                    throw new Error(msg);
+                let result;
+                if (url === '/api/projects') {
+                    result = await GitHubAPI.createProject(data.name);
+                } else if (url === '/api/folders') {
+                    result = await GitHubAPI.createFolder(data.name, data.project_id, data.parent_folder_id);
+                } else if (url === '/api/files') {
+                    if (data instanceof FormData) {
+                        const file = data.get('file');
+                        const parent_id = data.get('parent_id');
+                        const parent_type = data.get('parent_type');
+                        result = await GitHubAPI.uploadFile(file, parent_id, parent_type);
+                    } else {
+                        result = await GitHubAPI.uploadFile(data.file, data.parent_id, data.parent_type);
+                    }
+                } else if (url === '/api/admin/login') {
+                    result = await GitHubAPI.login(data.password);
+                } else {
+                    throw new Error('未知API: ' + url);
                 }
-                return res.json();
+                return result;
             } catch (err) {
-                if (err.message && err.message.includes('请求失败')) throw err;
-                console.error('[apiPost] 网络错误', url, err.message);
-                throw new Error('网络请求失败: ' + err.message);
+                console.error('[apiPost]', url, err.message);
+                throw err;
             }
         }
 
         async function apiPatch(url, data) {
             try {
-                const res = await fetch(API_BASE + url, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-                if (!res.ok) {
-                    const text = await res.text();
-                    let msg = `请求失败: ${res.status} ${res.statusText}`;
-                    try { const json = JSON.parse(text); if (json.error) msg += ' - ' + json.error; }
-                    catch(e) { if (text) msg += ' - ' + text.substring(0, 200); }
-                    console.error('[apiPatch]', url, msg);
-                    throw new Error(msg);
+                let result;
+                const match = url.match(/^\/api\/(projects|folders|files)\/(\d+)$/);
+                if (!match) throw new Error('未知API: ' + url);
+                const [, type, id] = match;
+                if (type === 'projects') {
+                    result = await GitHubAPI.renameProject(id, data.name);
+                } else if (type === 'folders') {
+                    result = await GitHubAPI.patchFolder(id, data);
+                } else if (type === 'files') {
+                    result = await GitHubAPI.patchFile(id, data);
                 }
-                return res.json();
+                return result;
             } catch (err) {
-                if (err.message && err.message.includes('请求失败')) throw err;
-                console.error('[apiPatch] 网络错误', url, err.message);
-                throw new Error('网络请求失败: ' + err.message);
+                console.error('[apiPatch]', url, err.message);
+                throw err;
             }
         }
 
         async function apiDelete(url) {
             try {
-                const res = await fetch(API_BASE + url, { method: 'DELETE' });
-                if (!res.ok) {
-                    const text = await res.text();
-                    let msg = `请求失败: ${res.status} ${res.statusText}`;
-                    try { const json = JSON.parse(text); if (json.error) msg += ' - ' + json.error; }
-                    catch(e) { if (text) msg += ' - ' + text.substring(0, 200); }
-                    console.error('[apiDelete]', url, msg);
-                    throw new Error(msg);
+                let result;
+                const match = url.match(/^\/api\/(projects|folders|files)\/(\d+)$/);
+                if (!match) throw new Error('未知API: ' + url);
+                const [, type, id] = match;
+                if (type === 'projects') {
+                    result = await GitHubAPI.deleteProject(id);
+                } else if (type === 'folders') {
+                    result = await GitHubAPI.deleteFolder(id);
+                } else if (type === 'files') {
+                    result = await GitHubAPI.deleteFile(id);
                 }
-                return res.json();
+                return result;
             } catch (err) {
-                if (err.message && err.message.includes('请求失败')) throw err;
-                console.error('[apiDelete] 网络错误', url, err.message);
-                throw new Error('网络请求失败: ' + err.message);
+                console.error('[apiDelete]', url, err.message);
+                throw err;
             }
         }
 
@@ -2153,7 +2192,7 @@
             const btnOpen = document.getElementById('btnOpen');
             const btnDelete = document.getElementById('btnDelete');
             if (btnOpen) btnOpen.disabled = selectedItems.length !== 1;
-            if (btnDelete) btnDelete.disabled = selectedItems.length === 0 || !isAdmin;
+            if (btnDelete) btnDelete.disabled = selectedItems.length === 0 || !hasWriteAccess();
         }
 
         // ==================== Context Menu ====================
@@ -2171,7 +2210,7 @@
                 let show = true;
 
                 // 非管理员隐藏所有管理操作
-                if (!isAdmin) {
+                if (!hasWriteAccess()) {
                     if (['addFile','addFolder','addProject','delete','rename'].includes(action)) {
                         show = false;
                     }
@@ -2235,7 +2274,7 @@
         }
 
         async function renameItem(type, id) {
-            if (!isAdmin) return;
+            if (!hasWriteAccess()) return;
             let currentName = '';
             if (type === 'project') {
                 const project = allProjects.find(p => p.id === id);
@@ -2325,7 +2364,7 @@
 
         // ==================== CRUD Operations ====================
         function showAddProject() {
-            if (!isAdmin) return;
+            if (!hasWriteAccess()) return;
             showModal('添加项目', '请输入项目名称', (name) => {
                 apiPost('/api/projects', { name }).then(() => {
                     loadProjects();
@@ -2335,7 +2374,7 @@
         }
 
         function showAddFolder() {
-            if (!isAdmin) return;
+            if (!hasWriteAccess()) return;
             if (!currentProject) { showToast('请先选择一个项目', 'error'); return; }
             document.getElementById('modalTitle').textContent = '添加文件夹';
             const input = document.getElementById('modalInput');
@@ -2443,7 +2482,7 @@
         }
 
         function showAddFile() {
-            if (!isAdmin) return;
+            if (!hasWriteAccess()) return;
             if (!currentProject) { showToast('请先选择一个项目或文件夹', 'error'); return; }
             document.getElementById('modalTitle').textContent = '添加文件';
             document.getElementById('modalInput').classList.add('hidden');
@@ -2474,7 +2513,7 @@
         }
 
         async function deleteItem(type, id, skipConfirm = false) {
-            if (!isAdmin) return;
+            if (!hasWriteAccess()) return;
             if (!skipConfirm && !confirm('确定要删除吗?')) return;
             try {
                 if (type === 'project') {
@@ -2510,7 +2549,7 @@
         }
 
         function deleteSelected() {
-            if (!isAdmin || selectedItems.length === 0) return;
+            if (!hasWriteAccess() || selectedItems.length === 0) return;
             if (!confirm(`确定要删除选中的 ${selectedItems.length} 个项目吗?`)) return;
             selectedItems.forEach(item => deleteItem(item.type, item.id, true));
             selectedItems = [];
@@ -2726,6 +2765,58 @@
             document.getElementById('personalOverlay').classList.remove('show');
         }
 
+        // ===== GitHub配置面板 =====
+        function openConfigPanel() {
+            const configCheck = GitHubAPI.checkConfig();
+            const configStatus = document.getElementById('configStatus');
+            const configDetails = document.getElementById('configDetails');
+
+            if (configCheck.ok) {
+                configStatus.innerHTML = '<span style="color:#22c55e">✓ 配置完整</span>';
+                GitHubAPI.testToken().then(test => {
+                    if (test.success) {
+                        configDetails.innerHTML = `<div style="color:var(--text-light);font-size:13px;margin-top:8px;">
+                            仓库: ${test.repo}<br>
+                            类型: ${test.private ? '私有' : '公开'}
+                        </div>`;
+                    }
+                });
+            } else {
+                configStatus.innerHTML = '<span style="color:#ef4444">✗ 配置缺失: ' + configCheck.missing.join(', ') + '</span>';
+                configDetails.innerHTML = '<div style="color:var(--text-light);font-size:13px;margin-top:8px;">请在 github-api.js 文件中填写以下配置</div>';
+            }
+
+            document.getElementById('configOverlay').classList.add('show');
+        }
+        function closeConfigPanel() {
+            document.getElementById('configOverlay').classList.remove('show');
+        }
+        async function testConnection() {
+            const result = await GitHubAPI.testToken();
+            if (result.success) {
+                showToast(`连接成功: ${result.repo}`, 'success');
+            } else {
+                showToast('连接失败: ' + result.message, 'error');
+            }
+        }
+        async function initDatabase() {
+            const configCheck = GitHubAPI.checkConfig();
+            if (!configCheck.ok) {
+                showToast('配置不完整，无法初始化', 'error');
+                return;
+            }
+            if (!isAdmin) {
+                showToast('需要管理员权限', 'error');
+                return;
+            }
+            try {
+                await GitHubAPI.initDatabase();
+                showToast('数据库已初始化', 'success');
+            } catch (e) {
+                showToast('初始化失败: ' + e.message, 'error');
+            }
+        }
+
         // ===== 设置弹出菜单 =====
         function toggleSettingsPopup(e) {
             e.stopPropagation();
@@ -2755,6 +2846,9 @@
             document.getElementById('personalOverlay').addEventListener('click', function(e) {
                 if (e.target === this) closePersonalPanel();
             });
+            document.getElementById('configOverlay').addEventListener('click', function(e) {
+                if (e.target === this) closeConfigPanel();
+            });
         }
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', bindOverlayEvent);
@@ -2763,6 +2857,38 @@
             requestAnimationFrame(bindOverlayEvent);
         }
     </script>
+
+    <!-- Config Panel -->
+    <div class="personal-overlay" id="configOverlay">
+        <div class="personal-panel">
+            <div class="personal-header">
+                <h2>系统配置状态</h2>
+                <button class="personal-close" onclick="closeConfigPanel()">&times;</button>
+            </div>
+            <div class="personal-body">
+                <div class="personal-section">
+                    <div class="personal-label">配置状态</div>
+                    <div id="configStatus" style="padding:12px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;margin-top:8px;font-size:14px;">检查中...</div>
+                    <div id="configDetails"></div>
+                </div>
+                <div class="personal-section">
+                    <div style="color:var(--text-light);font-size:13px;line-height:1.6;">
+                        <strong>配置说明：</strong><br>
+                        所有配置都保存在 <code>github-api.js</code> 文件中。<br><br>
+                        需要配置的内容：<br>
+                        1. <strong>ADMIN_PASSWORD</strong> - 你的管理员密码<br>
+                        2. <strong>GITHUB_TOKEN</strong> - GitHub 访问令牌<br><br>
+                        获取 Token：<br>
+                        GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens → 勾选 Contents (Read and Write)
+                    </div>
+                </div>
+                <div class="personal-section">
+                    <button class="toolbar-btn primary" onclick="testConnection()" style="width:100%;padding:10px;">测试连接</button>
+                    <button class="toolbar-btn" onclick="initDatabase()" style="width:100%;padding:10px;margin-top:8px;">初始化数据库</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Personalization Panel -->
     <div class="personal-overlay" id="personalOverlay">

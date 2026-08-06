@@ -1,27 +1,22 @@
 const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const https = require('https');
 
 const app = express();
-const PORT = process.env.PORT || 3002;
 
 // GitHub 配置
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_OWNER = 'LSjian35';
 const GITHUB_REPO = 'warehouse-management';
 const GITHUB_BRANCH = 'main';
+const DB_FILE_PATH = 'serverless-db.json';
 
-// 临时文件存储目录（用于接收上传文件后再推送到 GitHub）
-const STORAGE_ROOT = process.env.STORAGE_ROOT || path.join(__dirname, 'storage');
-const uploadsDir = path.join(STORAGE_ROOT, 'uploads');
-const dataDir = path.join(STORAGE_ROOT, 'data');
-if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
-if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+// 内存缓存
+dataCache = null;
+dataSha = null;
 
-// 修复文件名编码问题（处理 UTF-8 被当作 Latin-1 的情况）
+// 修复文件名编码问题
 function fixFilename(name) {
     if (!name) return name;
     try {
@@ -31,39 +26,148 @@ function fixFilename(name) {
     }
 }
 
-// 数据文件路径
-const DATA_FILE = path.join(dataDir, 'db.json');
+// GitHub API 请求辅助函数
+function githubRequest(options, payload = null) {
+    return new Promise((resolve, reject) => {
+        const req = https.request(options, (res) => {
+            let body = '';
+            res.on('data', chunk => body += chunk);
+            res.on('end', () => {
+                try {
+                    const data = body ? JSON.parse(body) : {};
+                    resolve({ statusCode: res.statusCode, data });
+                } catch (e) {
+                    resolve({ statusCode: res.statusCode, data: body });
+                }
+            });
+        });
+        req.on('error', reject);
+        if (payload) {
+            req.write(JSON.stringify(payload));
+        }
+        req.end();
+    });
+}
 
-// 初始化数据
-function initData() {
-    if (!fs.existsSync(DATA_FILE)) {
-        const initialData = {
+// 从 GitHub 读取 db.json
+async function loadDataFromGitHub() {
+    if (!GITHUB_TOKEN) {
+        // 没有 Token 时使用内存数据
+        if (!dataCache) {
+            dataCache = {
+                projects: [],
+                folders: [],
+                files: [],
+                nextId: { project: 1, folder: 1, file: 1 }
+            };
+        }
+        return dataCache;
+    }
+
+    try {
+        const options = {
+            hostname: 'api.github.com',
+            path: `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(DB_FILE_PATH)}?ref=${GITHUB_BRANCH}`,
+            method: 'GET',
+            headers: {
+                'Authorization': `token ${GITHUB_TOKEN}`,
+                'User-Agent': 'warehouse-app',
+                'Accept': 'application/vnd.github.v3+json'
+            }
+        };
+        const result = await githubRequest(options);
+        if (result.statusCode === 200 && result.data.content) {
+            const content = Buffer.from(result.data.content, 'base64').toString('utf8');
+            dataSha = result.data.sha;
+            dataCache = JSON.parse(content);
+            return dataCache;
+        }
+    } catch (e) {
+        console.error('从 GitHub 读取数据失败:', e.message);
+    }
+
+    // 如果读取失败，初始化空数据
+    if (!dataCache) {
+        dataCache = {
             projects: [],
             folders: [],
             files: [],
             nextId: { project: 1, folder: 1, file: 1 }
         };
-        fs.writeFileSync(DATA_FILE, JSON.stringify(initialData, null, 2));
-        return initialData;
     }
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    return dataCache;
 }
 
-// 保存数据
-function saveData(data) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+// 保存数据到 GitHub
+async function saveDataToGitHub() {
+    if (!GITHUB_TOKEN || !dataCache) return;
+
+    try {
+        // 先获取最新的 SHA（防止冲突）
+        const getOptions = {
+            hostname: 'api.github.com',
+            path: `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(DB_FILE_PATH)}?ref=${GITHUB_BRANCH}`,
+            method: 'GET',
+            headers: {
+                'Authorization': `token ${GITHUB_TOKEN}`,
+                'User-Agent': 'warehouse-app',
+                'Accept': 'application/vnd.github.v3+json'
+            }
+        };
+        const getResult = await githubRequest(getOptions);
+        let sha = dataSha;
+        if (getResult.statusCode === 200 && getResult.data.sha) {
+            sha = getResult.data.sha;
+        }
+
+        const content = Buffer.from(JSON.stringify(dataCache, null, 2)).toString('base64');
+        const payload = {
+            message: 'Update database',
+            content: content,
+            branch: GITHUB_BRANCH
+        };
+        if (sha) payload.sha = sha;
+
+        const putOptions = {
+            hostname: 'api.github.com',
+            path: `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(DB_FILE_PATH)}`,
+            method: 'PUT',
+            headers: {
+                'Authorization': `token ${GITHUB_TOKEN}`,
+                'User-Agent': 'warehouse-app',
+                'Accept': 'application/vnd.github.v3+json',
+                'Content-Type': 'application/json'
+            }
+        };
+        const putResult = await githubRequest(putOptions, payload);
+        if (putResult.statusCode === 200 || putResult.statusCode === 201) {
+            dataSha = putResult.data.content?.sha || sha;
+        }
+    } catch (e) {
+        console.error('保存数据到 GitHub 失败:', e.message);
+    }
+}
+
+// 初始化数据（从 GitHub 加载）
+async function initData() {
+    return await loadDataFromGitHub();
+}
+
+// 保存数据（同步到 GitHub）
+async function saveData() {
+    await saveDataToGitHub();
 }
 
 // GitHub API 上传文件
 function uploadToGitHub(filename, contentBase64) {
-    return new Promise((resolve, reject) => {
+    return new Promise(async (resolve, reject) => {
         if (!GITHUB_TOKEN) {
             return reject(new Error('GITHUB_TOKEN 未配置'));
         }
 
         const filePath = `files/${filename}`;
-        
-        // Step 1: 尝试获取现有文件的 SHA（用于更新已存在文件）
+
+        // Step 1: 尝试获取现有文件的 SHA
         const getOptions = {
             hostname: 'api.github.com',
             path: `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(filePath)}?ref=${GITHUB_BRANCH}`,
@@ -74,75 +178,22 @@ function uploadToGitHub(filename, contentBase64) {
                 'Accept': 'application/vnd.github.v3+json'
             }
         };
-        
-        const getReq = https.request(getOptions, (getRes) => {
-            let body = '';
-            getRes.on('data', chunk => body += chunk);
-            getRes.on('end', () => {
-                let sha = null;
-                if (getRes.statusCode === 200) {
-                    try {
-                        const data = JSON.parse(body);
-                        sha = data.sha;
-                    } catch(e) {}
-                }
-                
-                // Step 2: 创建或更新文件
-                const payload = {
-                    message: sha ? `Update ${filename}` : `Upload ${filename}`,
-                    content: contentBase64,
-                    branch: GITHUB_BRANCH
-                };
-                if (sha) payload.sha = sha;
-                
-                const putData = JSON.stringify(payload);
-                
-                const putOptions = {
-                    hostname: 'api.github.com',
-                    path: `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(filePath)}`,
-                    method: 'PUT',
-                    headers: {
-                        'Authorization': `token ${GITHUB_TOKEN}`,
-                        'User-Agent': 'warehouse-app',
-                        'Accept': 'application/vnd.github.v3+json',
-                        'Content-Type': 'application/json',
-                        'Content-Length': Buffer.byteLength(putData)
-                    }
-                };
-                
-                const putReq = https.request(putOptions, (putRes) => {
-                    let putBody = '';
-                    putRes.on('data', chunk => putBody += chunk);
-                    putRes.on('end', () => {
-                        if (putRes.statusCode === 200 || putRes.statusCode === 201) {
-                            try {
-                                const result = JSON.parse(putBody);
-                                // 构建 raw GitHub URL
-                                const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filePath}`;
-                                resolve(rawUrl);
-                            } catch(e) {
-                                reject(new Error('解析 GitHub 响应失败'));
-                            }
-                        } else {
-                            reject(new Error(`GitHub API 错误: ${putRes.statusCode} ${putBody}`));
-                        }
-                    });
-                });
-                
-                putReq.on('error', reject);
-                putReq.write(putData);
-                putReq.end();
-            });
-        });
-        
-        getReq.on('error', (err) => {
-            // 如果 GET 失败，直接尝试创建
-            const putData = JSON.stringify({
-                message: `Upload ${filename}`,
+
+        try {
+            const getResult = await githubRequest(getOptions);
+            let sha = null;
+            if (getResult.statusCode === 200 && getResult.data.sha) {
+                sha = getResult.data.sha;
+            }
+
+            // Step 2: 创建或更新文件
+            const payload = {
+                message: sha ? `Update ${filename}` : `Upload ${filename}`,
                 content: contentBase64,
                 branch: GITHUB_BRANCH
-            });
-            
+            };
+            if (sha) payload.sha = sha;
+
             const putOptions = {
                 hostname: 'api.github.com',
                 path: `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(filePath)}`,
@@ -151,67 +202,43 @@ function uploadToGitHub(filename, contentBase64) {
                     'Authorization': `token ${GITHUB_TOKEN}`,
                     'User-Agent': 'warehouse-app',
                     'Accept': 'application/vnd.github.v3+json',
-                    'Content-Type': 'application/json',
-                    'Content-Length': Buffer.byteLength(putData)
+                    'Content-Type': 'application/json'
                 }
             };
-            
-            const putReq = https.request(putOptions, (putRes) => {
-                let putBody = '';
-                putRes.on('data', chunk => putBody += chunk);
-                putRes.on('end', () => {
-                    if (putRes.statusCode === 200 || putRes.statusCode === 201) {
-                        try {
-                            const result = JSON.parse(putBody);
-                            const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filePath}`;
-                            resolve(rawUrl);
-                        } catch(e) {
-                            reject(new Error('解析 GitHub 响应失败'));
-                        }
-                    } else {
-                        reject(new Error(`GitHub API 错误: ${putRes.statusCode} ${putBody}`));
-                    }
-                });
-            });
-            
-            putReq.on('error', reject);
-            putReq.write(putData);
-            putReq.end();
-        });
-        
-        getReq.end();
+
+            const putResult = await githubRequest(putOptions, payload);
+            if (putResult.statusCode === 200 || putResult.statusCode === 201) {
+                const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filePath}`;
+                resolve(rawUrl);
+            } else {
+                reject(new Error(`GitHub API 错误: ${putResult.statusCode}`));
+            }
+        } catch (err) {
+            reject(err);
+        }
     });
 }
 
-// 配置文件上传（临时存储到本地，然后推送到 GitHub）
-const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, uploadsDir);
-    },
-    filename: function (req, file, cb) {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        const fixedName = fixFilename(file.originalname);
-        cb(null, uniqueSuffix + '-' + fixedName);
-    }
-});
+// 配置文件上传（使用内存存储，然后推送到 GitHub）
+const storage = multer.memoryStorage();
 const upload = multer({ storage: storage });
 
 // 中间件
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
 app.use(express.static('public'));
 
 // ===== API 路由 =====
 
 // 获取所有项目
-app.get('/api/projects', (req, res) => {
-    const data = initData();
+app.get('/api/projects', async (req, res) => {
+    const data = await initData();
     res.json(data.projects);
 });
 
 // 创建项目
-app.post('/api/projects', (req, res) => {
-    const data = initData();
+app.post('/api/projects', async (req, res) => {
+    const data = await initData();
     const { name } = req.body;
     const project = {
         id: data.nextId.project++,
@@ -219,26 +246,26 @@ app.post('/api/projects', (req, res) => {
         created_at: new Date().toISOString()
     };
     data.projects.push(project);
-    saveData(data);
+    await saveData();
     res.json(project);
 });
 
 // 删除项目
-app.delete('/api/projects/:id', (req, res) => {
-    const data = initData();
+app.delete('/api/projects/:id', async (req, res) => {
+    const data = await initData();
     const projectId = parseInt(req.params.id);
-    
+
     data.files = data.files.filter(f => !(f.parent_id === projectId && f.parent_type === 'project'));
     data.folders = data.folders.filter(f => f.project_id !== projectId);
     data.projects = data.projects.filter(p => p.id !== projectId);
-    
-    saveData(data);
+
+    await saveData();
     res.json({ message: '项目已删除' });
 });
 
 // 获取项目下的文件夹
-app.get('/api/projects/:id/folders', (req, res) => {
-    const data = initData();
+app.get('/api/projects/:id/folders', async (req, res) => {
+    const data = await initData();
     const projectId = parseInt(req.params.id);
     const parentFolderId = req.query.parent_folder_id ? parseInt(req.query.parent_folder_id) : null;
     const folders = data.folders.filter(f => {
@@ -250,8 +277,8 @@ app.get('/api/projects/:id/folders', (req, res) => {
 });
 
 // 获取单个文件夹
-app.get('/api/folders/:id', (req, res) => {
-    const data = initData();
+app.get('/api/folders/:id', async (req, res) => {
+    const data = await initData();
     const folderId = parseInt(req.params.id);
     const folder = data.folders.find(f => f.id === folderId);
     if (!folder) return res.status(404).json({ error: '文件夹不存在' });
@@ -259,8 +286,8 @@ app.get('/api/folders/:id', (req, res) => {
 });
 
 // 创建文件夹
-app.post('/api/folders', (req, res) => {
-    const data = initData();
+app.post('/api/folders', async (req, res) => {
+    const data = await initData();
     const { name, project_id, parent_folder_id } = req.body;
     const folder = {
         id: data.nextId.folder++,
@@ -270,16 +297,15 @@ app.post('/api/folders', (req, res) => {
         created_at: new Date().toISOString()
     };
     data.folders.push(folder);
-    saveData(data);
+    await saveData();
     res.json(folder);
 });
 
 // 删除文件夹
-app.delete('/api/folders/:id', (req, res) => {
-    const data = initData();
+app.delete('/api/folders/:id', async (req, res) => {
+    const data = await initData();
     const folderId = parseInt(req.params.id);
-    
-    // 递归获取所有子文件夹 ID
+
     function getAllSubFolderIds(parentId) {
         const ids = [parentId];
         const children = data.folders.filter(f => f.parent_folder_id === parentId);
@@ -288,27 +314,23 @@ app.delete('/api/folders/:id', (req, res) => {
         }
         return ids;
     }
-    
+
     const allFolderIds = getAllSubFolderIds(folderId);
-    
-    // 删除这些文件夹中的所有文件
     data.files = data.files.filter(f => !(f.parent_type === 'folder' && allFolderIds.includes(f.parent_id)));
-    // 删除这些文件夹
     data.folders = data.folders.filter(f => !allFolderIds.includes(f.id));
-    
-    saveData(data);
+
+    await saveData();
     res.json({ message: '文件夹已删除' });
 });
 
 // 移动或重命名文件夹
-app.patch('/api/folders/:id', (req, res) => {
-    const data = initData();
+app.patch('/api/folders/:id', async (req, res) => {
+    const data = await initData();
     const folderId = parseInt(req.params.id);
     const { parent_folder_id, name } = req.body;
     const folder = data.folders.find(f => f.id === folderId);
     if (!folder) return res.status(404).json({ error: '文件夹不存在' });
     if (parent_folder_id !== undefined) {
-        // 防止移动到自身或其子文件夹中
         if (parent_folder_id === folderId) {
             return res.status(400).json({ error: '不能移动到自身' });
         }
@@ -326,25 +348,25 @@ app.patch('/api/folders/:id', (req, res) => {
         folder.parent_folder_id = parent_folder_id ? parseInt(parent_folder_id) : null;
     }
     if (name !== undefined) folder.name = name;
-    saveData(data);
+    await saveData();
     res.json(folder);
 });
 
 // 重命名项目
-app.patch('/api/projects/:id', (req, res) => {
-    const data = initData();
+app.patch('/api/projects/:id', async (req, res) => {
+    const data = await initData();
     const projectId = parseInt(req.params.id);
     const { name } = req.body;
     const project = data.projects.find(p => p.id === projectId);
     if (!project) return res.status(404).json({ error: '项目不存在' });
     if (name !== undefined) project.name = name;
-    saveData(data);
+    await saveData();
     res.json(project);
 });
 
 // 移动或重命名文件
-app.patch('/api/files/:id', (req, res) => {
-    const data = initData();
+app.patch('/api/files/:id', async (req, res) => {
+    const data = await initData();
     const fileId = parseInt(req.params.id);
     const { parent_id, parent_type, name } = req.body;
     const file = data.files.find(f => f.id === fileId);
@@ -355,13 +377,13 @@ app.patch('/api/files/:id', (req, res) => {
         file.name = name;
         file.original_name = name;
     }
-    saveData(data);
+    await saveData();
     res.json(file);
 });
 
 // 获取文件列表
-app.get('/api/files', (req, res) => {
-    const data = initData();
+app.get('/api/files', async (req, res) => {
+    const data = await initData();
     const parent_id = parseInt(req.query.parent_id);
     const parent_type = req.query.parent_type;
     const files = data.files.filter(f => f.parent_id === parent_id && f.parent_type === parent_type);
@@ -380,22 +402,13 @@ app.post('/api/files', upload.single('file'), async (req, res) => {
         let downloadUrl = null;
 
         if (GITHUB_TOKEN) {
-            // 有 Token 时推送到 GitHub
-            const fileContent = fs.readFileSync(file.path);
-            const base64Content = fileContent.toString('base64');
+            const base64Content = file.buffer.toString('base64');
             downloadUrl = await uploadToGitHub(fixedName, base64Content);
-            // 删除临时文件
-            try { fs.unlinkSync(file.path); } catch(e) {}
         } else {
-            // 没有 Token 时保存到本地 storage 目录
-            const localDir = path.join(STORAGE_ROOT, 'files');
-            if (!fs.existsSync(localDir)) fs.mkdirSync(localDir, { recursive: true });
-            const localPath = path.join(localDir, fixedName);
-            fs.renameSync(file.path, localPath);
-            downloadUrl = `/local-files/${encodeURIComponent(fixedName)}`;
+            return res.status(500).json({ error: 'GITHUB_TOKEN 未配置，无法上传文件' });
         }
 
-        const data = initData();
+        const data = await initData();
         const { parent_id, parent_type } = req.body;
         const fileRecord = {
             id: data.nextId.file++,
@@ -410,34 +423,17 @@ app.post('/api/files', upload.single('file'), async (req, res) => {
         };
 
         data.files.push(fileRecord);
-        saveData(data);
+        await saveData();
         res.json(fileRecord);
     } catch (err) {
         console.error('文件上传错误:', err);
-        // 删除临时文件
-        try { fs.unlinkSync(file.path); } catch(e) {}
         res.status(500).json({ error: '文件上传失败', details: err.message });
     }
 });
 
-// 本地文件下载（Express 已自动解码 URL 参数，不需要再 decodeURIComponent）
-app.get('/local-files/:filename', (req, res) => {
-    try {
-        const filePath = path.join(STORAGE_ROOT, 'files', req.params.filename);
-        if (fs.existsSync(filePath)) {
-            res.sendFile(filePath);
-        } else {
-            res.status(404).json({ error: '文件不存在' });
-        }
-    } catch (err) {
-        console.error('local-files error:', err);
-        res.status(500).json({ error: '文件读取失败' });
-    }
-});
-
 // 获取单个文件信息
-app.get('/api/files/:id', (req, res) => {
-    const data = initData();
+app.get('/api/files/:id', async (req, res) => {
+    const data = await initData();
     const fileId = parseInt(req.params.id);
     const file = data.files.find(f => f.id === fileId);
     if (!file) return res.status(404).json({ error: '文件不存在' });
@@ -445,127 +441,39 @@ app.get('/api/files/:id', (req, res) => {
 });
 
 // 预览文件 -> 根据类型返回 HTML 页面
-app.get('/api/files/:id/preview', (req, res) => {
+app.get('/api/files/:id/preview', async (req, res) => {
     try {
-    const data = initData();
-    const fileId = parseInt(req.params.id);
-    const file = data.files.find(f => f.id === fileId);
-    if (!file) return res.status(404).send('文件不存在');
+        const data = await initData();
+        const fileId = parseInt(req.params.id);
+        const file = data.files.find(f => f.id === fileId);
+        if (!file) return res.status(404).send('文件不存在');
 
-    let filePath;
-    if (file.url && file.url.startsWith('/local-files/')) {
-        filePath = path.join(STORAGE_ROOT, 'files', file.name);
-    } else if (file.url) {
-        // GitHub 文件 -> 用 iframe 嵌入 URL
-        res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${file.name}</title>
+        if (file.url) {
+            // GitHub 文件 -> 用 iframe 嵌入 URL
+            res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${file.name}</title>
 <style>*{margin:0;padding:0}body{background:#f8f7f4}</style></head><body>
 <iframe src="${file.url}" style="width:100%;height:100vh;border:none"></iframe></body></html>`);
-        return;
-    } else {
-        return res.status(404).send('文件链接不可用');
-    }
-
-    if (!fs.existsSync(filePath)) return res.status(404).send('文件不存在');
-
-    const ext = file.name.split('.').pop().toLowerCase();
-    const imageExts = ['jpg','jpeg','png','gif','bmp','webp','svg','ico'];
-    const videoExts = ['mp4','webm','ogg','mov','avi'];
-    const audioExts = ['mp3','wav','ogg','flac','aac'];
-
-    if (imageExts.includes(ext)) {
-        // 图片 -> 内嵌显示
-        const imgSrc = `/local-files/${encodeURIComponent(file.name)}`;
-        res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${file.name}</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:#f8f7f4;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:20px}
-.header{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #d8d5ce;margin-bottom:20px}
-.header h1{font-size:16px;color:#4c1d95;font-weight:600}
-.header a{color:#7a7a7a;text-decoration:none;font-size:13px}
-.header a:hover{color:#4c1d95}
-img{max-width:100%;max-height:80vh;border-radius:8px;box-shadow:0 4px 24px rgba(0,0,0,0.1)}
-</style></head><body>
-<div class="header"><h1>${file.name}</h1><a href="/api/files/${file.id}/download" download>下载文件</a></div>
-<img src="${imgSrc}" /></body></html>`);
-    } else if (videoExts.includes(ext)) {
-        const vidSrc = `/local-files/${encodeURIComponent(file.name)}`;
-        res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${file.name}</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:#f8f7f4;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:20px}
-.header{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #d8d5ce;margin-bottom:20px}
-.header h1{font-size:16px;color:#4c1d95;font-weight:600}
-.header a{color:#7a7a7a;text-decoration:none;font-size:13px}
-.header a:hover{color:#4c1d95}
-video{max-width:100%;max-height:80vh;border-radius:8px}
-</style></head><body>
-<div class="header"><h1>${file.name}</h1><a href="/api/files/${file.id}/download" download>下载文件</a></div>
-<video controls autoplay src="${vidSrc}"></video></body></html>`);
-    } else if (audioExts.includes(ext)) {
-        const audSrc = `/local-files/${encodeURIComponent(file.name)}`;
-        res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${file.name}</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:#f8f7f4;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:20px}
-.header{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #d8d5ce;margin-bottom:40px}
-.header h1{font-size:16px;color:#4c1d95;font-weight:600}
-.header a{color:#7a7a7a;text-decoration:none;font-size:13px}
-.header a:hover{color:#4c1d95}
-audio{width:100%;max-width:600px}
-</style></head><body>
-<div class="header"><h1>${file.name}</h1><a href="/api/files/${file.id}/download" download>下载文件</a></div>
-<audio controls autoplay src="${audSrc}"></audio></body></html>`);
-    } else if (ext === 'pdf' || ext === 'html' || ext === 'htm') {
-        const src = `/local-files/${encodeURIComponent(file.name)}`;
-        res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${file.name}</title>
-<style>*{margin:0;padding:0}body{background:#f8f7f4}</style></head><body>
-<iframe src="${src}" style="width:100%;height:100vh;border:none"></iframe></body></html>`);
-    } else {
-        // 文本/代码/其他 -> 纯文本预览
-        fs.readFile(filePath, 'utf-8', (err, content) => {
-            if (err) return res.status(500).send('读取失败');
-            const escaped = content.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-            res.send(`<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>${file.name}</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:#f8f7f4;color:#2c2c2c;font-family:'Cascadia Code','Fira Code','Consolas',monospace;padding:20px 32px}
-.header{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #d8d5ce;margin-bottom:16px}
-.header h1{font-size:16px;color:#4c1d95;font-weight:600}
-.header a{color:#7a7a7a;text-decoration:none;font-size:13px}
-.header a:hover{color:#4c1d95}
-pre{white-space:pre-wrap;word-break:break-all;line-height:1.7;font-size:14px;tab-size:4}
-</style></head><body>
-<div class="header"><h1>${file.name}</h1><a href="/api/files/${file.id}/download" download>下载文件</a></div>
-<pre><code>${escaped}</code></pre>
-</body></html>`);
-        });
-    }
+            return;
+        } else {
+            return res.status(404).send('文件链接不可用');
+        }
     } catch (err) {
         console.error('预览错误:', err);
         res.status(500).send('预览失败: ' + err.message);
     }
 });
 
-// 下载文件 -> GitHub 重定向 或 本地文件下载
-app.get('/api/files/:id/download', (req, res) => {
-    const data = initData();
+// 下载文件 -> GitHub 重定向
+app.get('/api/files/:id/download', async (req, res) => {
+    const data = await initData();
     const fileId = parseInt(req.params.id);
     const file = data.files.find(f => f.id === fileId);
-    
+
     if (!file) {
         return res.status(404).json({ error: '文件不存在' });
     }
-    
-    if (file.url && file.url.startsWith('/local-files/')) {
-        // 本地文件
-        const filePath = path.join(STORAGE_ROOT, 'files', decodeURIComponent(file.name));
-        if (fs.existsSync(filePath)) {
-            res.download(filePath, file.name);
-        } else {
-            res.status(404).json({ error: '本地文件不存在' });
-        }
-    } else if (file.url) {
+
+    if (file.url) {
         // GitHub 文件，重定向
         res.redirect(file.url);
     } else {
@@ -574,29 +482,29 @@ app.get('/api/files/:id/download', (req, res) => {
 });
 
 // 删除文件 -> 只删除本地记录（GitHub 文件保留，永久可用）
-app.delete('/api/files/:id', (req, res) => {
-    const data = initData();
+app.delete('/api/files/:id', async (req, res) => {
+    const data = await initData();
     const fileId = parseInt(req.params.id);
-    
+
     data.files = data.files.filter(f => f.id !== fileId);
-    saveData(data);
+    await saveData();
     res.json({ message: '文件已删除' });
 });
 
 // 移动文件
-app.patch('/api/files/:id', (req, res) => {
-    const data = initData();
+app.patch('/api/files/:id', async (req, res) => {
+    const data = await initData();
     const fileId = parseInt(req.params.id);
     const { parent_id, parent_type } = req.body;
     const file = data.files.find(f => f.id === fileId);
     if (!file) return res.status(404).json({ error: '文件不存在' });
     if (parent_id !== undefined) file.parent_id = parseInt(parent_id);
     if (parent_type !== undefined) file.parent_type = parent_type;
-    saveData(data);
+    await saveData();
     res.json(file);
 });
 
-// 管理员登录验证（密码必须从环境变量读取，不要硬编码）
+// 管理员登录验证
 app.post('/api/admin/login', (req, res) => {
     const { password } = req.body;
     const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
@@ -610,11 +518,15 @@ app.post('/api/admin/login', (req, res) => {
     }
 });
 
-// 启动服务器
-if (process.env.VERCEL !== '1') {
-    app.listen(PORT, () => {
-        console.log(`Server running on port ${PORT}`);
-    });
+// 健康检查
+app.get('/api/health', (req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// 本地开发时使用端口监听
+if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+    const PORT = process.env.PORT || 3002;
+    app.listen(PORT, () => console.log('Server running on port', PORT));
 }
 
 module.exports = app;
