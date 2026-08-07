@@ -97,19 +97,11 @@ function createEmptyData() {
     };
 }
 
-<<<<<<< HEAD
 // ===== GitHub API 请求 =====
 async function githubRequest(url, method = 'GET', body = null) {
     const token = getToken();
     if (!token) {
         throw new Error('GitHub Token 未配置，请在 github-api.js 中填写 CONFIG.GITHUB_TOKEN');
-=======
-// GitHub API 请求辅助函数
-async function githubRequest(url, method = 'GET', body = null) {
-    const token = getToken();
-    if (!token) {
-        throw new Error('请先配置 GitHub Token');
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
     }
 
     const headers = {
@@ -129,11 +121,7 @@ async function githubRequest(url, method = 'GET', body = null) {
     });
 
     if (response.status === 401) {
-<<<<<<< HEAD
         throw new Error('GitHub Token 无效或已过期，请检查 CONFIG.GITHUB_TOKEN');
-=======
-        throw new Error('GitHub Token 无效或已过期');
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
     }
     if (response.status === 404) {
         return { status: 404, data: null };
@@ -470,12 +458,7 @@ const GitHubAPI = {
     },
 
     async uploadFile(file, parent_id, parent_type) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
-        const token = getToken();
-        if (!token) throw new Error('GITHUB_TOKEN 未配置，无法上传文件');
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
 
         // 读取文件为 base64
         const arrayBuffer = await file.arrayBuffer();
@@ -617,17 +600,13 @@ const GitHubAPI = {
     },
 
     async initDatabase() {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         dataCache = createEmptyData();
         dataSha = null;
         await saveDataToGitHub();
     }
 };
 
-<<<<<<< HEAD
 // ===== 兼容旧代码 =====
 function getAdminToken() { return CONFIG.GITHUB_TOKEN; }
 function setAdminToken() { /* 不再需要 */ }
@@ -643,11 +622,3 @@ window.CONFIG = CONFIG;
 window.checkConfig = checkConfig;
 window.getToken = getToken;
 window.hasWriteAccess = hasWriteAccess;
-=======
-// ==================== 全局暴露 ====================
-window.GitHubAPI = GitHubAPI;
-window.setToken = setToken;
-window.getToken = getToken;
-window.setAdminPassword = setAdminPassword;
-window.getAdminPassword = getAdminPassword;
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
