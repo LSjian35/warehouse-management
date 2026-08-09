@@ -1,5 +1,4 @@
 // ==================== GitHub API 前端封装 ====================
-<<<<<<< HEAD
 // 仓库管理系统 - 纯前端版本（内置配置版）
 // 部署前请先填写下方的 CONFIG 配置
 //
@@ -58,36 +57,6 @@ function hasWriteAccess() {
 }
 
 // ===== 数据初始化 =====
-=======
-// 仓库管理系统 - 纯前端版本
-// 直接通过浏览器调用 GitHub API，无需后端服务器
-
-const GITHUB_OWNER = 'LSjian35';
-const GITHUB_REPO = 'warehouse-management';
-const GITHUB_BRANCH = 'main';
-const DB_FILE_PATH = 'serverless-db.json';
-
-let dataCache = null;
-let dataSha = null;
-
-function getToken() {
-    return localStorage.getItem('github_token') || '';
-}
-
-function setToken(token) {
-    localStorage.setItem('github_token', token);
-}
-
-function getAdminPassword() {
-    return localStorage.getItem('admin_password') || '';
-}
-
-function setAdminPassword(password) {
-    localStorage.setItem('admin_password', password);
-}
-
-// 初始化空数据
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
 function createEmptyData() {
     return {
         projects: [],
@@ -139,27 +108,16 @@ async function githubRequest(url, method = 'GET', body = null) {
     return { status: response.status, data };
 }
 
-<<<<<<< HEAD
 // ===== 数据库读写 =====
 async function loadDataFromGitHub() {
     const config = checkConfig();
     if (!config.ok) {
-=======
-// 从 GitHub 读取数据库
-async function loadDataFromGitHub() {
-    const token = getToken();
-    if (!token) {
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         if (!dataCache) dataCache = createEmptyData();
         return dataCache;
     }
 
     try {
-<<<<<<< HEAD
         const url = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}?ref=${CONFIG.BRANCH}`;
-=======
-        const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(DB_FILE_PATH)}?ref=${GITHUB_BRANCH}`;
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const result = await githubRequest(url);
         if (result.data && result.data.content) {
             const content = atob(result.data.content);
@@ -169,10 +127,6 @@ async function loadDataFromGitHub() {
         }
     } catch (e) {
         if (e.message.includes('404')) {
-<<<<<<< HEAD
-=======
-            // 文件不存在，创建新数据
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
             dataCache = createEmptyData();
             return dataCache;
         }
@@ -183,23 +137,12 @@ async function loadDataFromGitHub() {
     return dataCache;
 }
 
-<<<<<<< HEAD
 async function saveDataToGitHub() {
     const config = checkConfig();
     if (!config.ok || !dataCache) return;
 
     try {
         const getUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}?ref=${CONFIG.BRANCH}`;
-=======
-// 保存数据到 GitHub
-async function saveDataToGitHub() {
-    const token = getToken();
-    if (!token || !dataCache) return;
-
-    try {
-        // 获取最新 SHA
-        const getUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(DB_FILE_PATH)}?ref=${GITHUB_BRANCH}`;
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         let sha = dataSha;
         try {
             const getResult = await githubRequest(getUrl);
@@ -214,19 +157,11 @@ async function saveDataToGitHub() {
         const payload = {
             message: 'Update database',
             content: content,
-<<<<<<< HEAD
             branch: CONFIG.BRANCH
         };
         if (sha) payload.sha = sha;
 
         const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}`;
-=======
-            branch: GITHUB_BRANCH
-        };
-        if (sha) payload.sha = sha;
-
-        const putUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(DB_FILE_PATH)}`;
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const putResult = await githubRequest(putUrl, 'PUT', payload);
         if (putResult.data && putResult.data.content) {
             dataSha = putResult.data.content.sha;
@@ -237,30 +172,17 @@ async function saveDataToGitHub() {
     }
 }
 
-<<<<<<< HEAD
 // ===== 文件上传到 GitHub =====
 async function uploadFileToGitHub(filename, base64Content) {
     const token = getToken();
     if (!token) throw new Error('GitHub Token 未配置');
 
     const filePath = `${CONFIG.FILES_DIR}/${filename}`;
-=======
-// 上传文件到 GitHub
-async function uploadFileToGitHub(filename, base64Content) {
-    const token = getToken();
-    if (!token) throw new Error('GITHUB_TOKEN 未配置');
-
-    const filePath = `files/${filename}`;
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
 
     // 获取现有文件 SHA
     let sha = null;
     try {
-<<<<<<< HEAD
         const getUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(filePath)}?ref=${CONFIG.BRANCH}`;
-=======
-        const getUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(filePath)}?ref=${GITHUB_BRANCH}`;
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const getResult = await githubRequest(getUrl);
         if (getResult.data && getResult.data.sha) {
             sha = getResult.data.sha;
@@ -272,7 +194,6 @@ async function uploadFileToGitHub(filename, base64Content) {
     const payload = {
         message: sha ? `Update ${filename}` : `Upload ${filename}`,
         content: base64Content,
-<<<<<<< HEAD
         branch: CONFIG.BRANCH
     };
     if (sha) payload.sha = sha;
@@ -281,31 +202,15 @@ async function uploadFileToGitHub(filename, base64Content) {
     const putResult = await githubRequest(putUrl, 'PUT', payload);
     if (putResult.data && putResult.data.content) {
         return `https://raw.githubusercontent.com/${CONFIG.OWNER}/${CONFIG.REPO}/${CONFIG.BRANCH}/${filePath}`;
-=======
-        branch: GITHUB_BRANCH
-    };
-    if (sha) payload.sha = sha;
-
-    const putUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodeURIComponent(filePath)}`;
-    const putResult = await githubRequest(putUrl, 'PUT', payload);
-    if (putResult.data && putResult.data.content) {
-        return `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filePath}`;
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
     }
     throw new Error('文件上传失败');
 }
 
-<<<<<<< HEAD
 // ===== API 接口 =====
 const GitHubAPI = {
     // 配置检查
     checkConfig,
 
-=======
-// ==================== API 接口（与后端兼容） ====================
-
-const GitHubAPI = {
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
     // 项目
     async getProjects() {
         const data = await loadDataFromGitHub();
@@ -313,10 +218,7 @@ const GitHubAPI = {
     },
 
     async createProject(name) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const project = {
             id: data.nextId.project++,
@@ -329,10 +231,7 @@ const GitHubAPI = {
     },
 
     async deleteProject(id) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const projectId = parseInt(id);
         data.files = data.files.filter(f => !(f.parent_id === projectId && f.parent_type === 'project'));
@@ -343,10 +242,7 @@ const GitHubAPI = {
     },
 
     async renameProject(id, name) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const projectId = parseInt(id);
         const project = data.projects.find(p => p.id === projectId);
@@ -373,10 +269,7 @@ const GitHubAPI = {
     },
 
     async createFolder(name, project_id, parent_folder_id) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const folder = {
             id: data.nextId.folder++,
@@ -391,10 +284,7 @@ const GitHubAPI = {
     },
 
     async deleteFolder(id) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const folderId = parseInt(id);
 
@@ -415,10 +305,7 @@ const GitHubAPI = {
     },
 
     async patchFolder(id, updates) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const folderId = parseInt(id);
         const folder = data.folders.find(f => f.id === folderId);
@@ -490,10 +377,7 @@ const GitHubAPI = {
     },
 
     async deleteFile(id) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const fileId = parseInt(id);
         data.files = data.files.filter(f => f.id !== fileId);
@@ -502,10 +386,7 @@ const GitHubAPI = {
     },
 
     async patchFile(id, updates) {
-<<<<<<< HEAD
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-=======
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         const data = await loadDataFromGitHub();
         const fileId = parseInt(id);
         const file = data.files.find(f => f.id === fileId);
@@ -520,7 +401,6 @@ const GitHubAPI = {
         return file;
     },
 
-<<<<<<< HEAD
     // 管理员登录（纯前端验证）
     async login(password) {
         const config = checkConfig();
@@ -566,36 +446,6 @@ const GitHubAPI = {
             return { success: false, message: '无法访问仓库' };
         } catch (e) {
             return { success: false, message: e.message };
-=======
-    // 管理员
-    async login(password) {
-        const adminPassword = getAdminPassword();
-        if (!adminPassword) {
-            // 首次登录，设置密码
-            setAdminPassword(password);
-            return { success: true };
-        }
-        return { success: password === adminPassword };
-    },
-
-    // 配置
-    async testToken(token) {
-        try {
-            const response = await fetch('https://api.github.com/user', {
-                headers: {
-                    'Authorization': `token ${token}`,
-                    'Accept': 'application/vnd.github.v3+json',
-                    'User-Agent': 'warehouse-app'
-                }
-            });
-            if (response.ok) {
-                const user = await response.json();
-                return { success: true, login: user.login };
-            }
-            return { success: false };
-        } catch (e) {
-            return { success: false };
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         }
     },
 
