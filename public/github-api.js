@@ -17,7 +17,7 @@ const CONFIG = {
     // 需要权限：Contents -> Read and Write
     // 创建地址：https://github.com/settings/tokens?type=beta
     // 这个 Token 用于读写仓库数据，内置在代码中方便使用
-    GITHUB_TOKEN: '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',
+    GITHUB_TOKEN: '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',
 
     // GitHub 仓库信息（通常不需要修改）
     OWNER: 'LSjian35',
