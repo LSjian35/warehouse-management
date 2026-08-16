@@ -120,7 +120,7 @@ async function loadDataFromGitHub() {
         const url = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}?ref=${CONFIG.BRANCH}`;
         const result = await githubRequest(url);
         if (result.data && result.data.content) {
-            const content = atob(result.data.content);
+            const content = decodeURIComponent(escape(atob(result.data.content)));
             dataSha = result.data.sha;
             dataCache = JSON.parse(content);
             return dataCache;
@@ -201,7 +201,7 @@ async function uploadFileToGitHub(filename, base64Content) {
     const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(filePath)}`;
     const putResult = await githubRequest(putUrl, 'PUT', payload);
     if (putResult.data && putResult.data.content) {
-        return `https://raw.githubusercontent.com/${CONFIG.OWNER}/${CONFIG.REPO}/${CONFIG.BRANCH}/${filePath}`;
+        return `https://raw.githubusercontent.com/${CONFIG.OWNER}/${CONFIG.REPO}/${CONFIG.BRANCH}/${encodeURIComponent(filePath)}`;
     }
     throw new Error('文件上传失败');
 }

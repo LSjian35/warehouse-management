@@ -1054,10 +1054,6 @@
                 </button>
                 <div class="settings-popup" id="settingsPopup">
                     <div class="settings-popup-arrow"></div>
-                    <div class="settings-popup-item" onclick="openConfigPanel(); closeSettingsPopup();">
-                        <span class="popup-icon">🔧</span>
-                        <span class="popup-label">系统配置</span>
-                    </div>
                     <div class="settings-popup-item" onclick="openPersonalPanel(); closeSettingsPopup();">
                         <span class="popup-icon">🎨</span>
                         <span class="popup-label">个性化设置</span>
@@ -1206,8 +1202,7 @@
                 // 检查配置是否完整
                 const configCheck = GitHubAPI.checkConfig();
                 if (!configCheck.ok) {
-                    showToast('系统配置不完整，请先配置 GitHub Token', 'error');
-                    openConfigPanel();
+                    showToast('系统配置不完整，请联系管理员', 'error');
                     return;
                 }
 
@@ -2765,58 +2760,6 @@
             document.getElementById('personalOverlay').classList.remove('show');
         }
 
-        // ===== GitHub配置面板 =====
-        function openConfigPanel() {
-            const configCheck = GitHubAPI.checkConfig();
-            const configStatus = document.getElementById('configStatus');
-            const configDetails = document.getElementById('configDetails');
-
-            if (configCheck.ok) {
-                configStatus.innerHTML = '<span style="color:#22c55e">✓ 配置完整</span>';
-                GitHubAPI.testToken().then(test => {
-                    if (test.success) {
-                        configDetails.innerHTML = `<div style="color:var(--text-light);font-size:13px;margin-top:8px;">
-                            仓库: ${test.repo}<br>
-                            类型: ${test.private ? '私有' : '公开'}
-                        </div>`;
-                    }
-                });
-            } else {
-                configStatus.innerHTML = '<span style="color:#ef4444">✗ 配置缺失: ' + configCheck.missing.join(', ') + '</span>';
-                configDetails.innerHTML = '<div style="color:var(--text-light);font-size:13px;margin-top:8px;">请在 github-api.js 文件中填写以下配置</div>';
-            }
-
-            document.getElementById('configOverlay').classList.add('show');
-        }
-        function closeConfigPanel() {
-            document.getElementById('configOverlay').classList.remove('show');
-        }
-        async function testConnection() {
-            const result = await GitHubAPI.testToken();
-            if (result.success) {
-                showToast(`连接成功: ${result.repo}`, 'success');
-            } else {
-                showToast('连接失败: ' + result.message, 'error');
-            }
-        }
-        async function initDatabase() {
-            const configCheck = GitHubAPI.checkConfig();
-            if (!configCheck.ok) {
-                showToast('配置不完整，无法初始化', 'error');
-                return;
-            }
-            if (!isAdmin) {
-                showToast('需要管理员权限', 'error');
-                return;
-            }
-            try {
-                await GitHubAPI.initDatabase();
-                showToast('数据库已初始化', 'success');
-            } catch (e) {
-                showToast('初始化失败: ' + e.message, 'error');
-            }
-        }
-
         // ===== 设置弹出菜单 =====
         function toggleSettingsPopup(e) {
             e.stopPropagation();
@@ -2846,9 +2789,6 @@
             document.getElementById('personalOverlay').addEventListener('click', function(e) {
                 if (e.target === this) closePersonalPanel();
             });
-            document.getElementById('configOverlay').addEventListener('click', function(e) {
-                if (e.target === this) closeConfigPanel();
-            });
         }
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', bindOverlayEvent);
@@ -2857,38 +2797,6 @@
             requestAnimationFrame(bindOverlayEvent);
         }
     </script>
-
-    <!-- Config Panel -->
-    <div class="personal-overlay" id="configOverlay">
-        <div class="personal-panel">
-            <div class="personal-header">
-                <h2>系统配置状态</h2>
-                <button class="personal-close" onclick="closeConfigPanel()">&times;</button>
-            </div>
-            <div class="personal-body">
-                <div class="personal-section">
-                    <div class="personal-label">配置状态</div>
-                    <div id="configStatus" style="padding:12px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;margin-top:8px;font-size:14px;">检查中...</div>
-                    <div id="configDetails"></div>
-                </div>
-                <div class="personal-section">
-                    <div style="color:var(--text-light);font-size:13px;line-height:1.6;">
-                        <strong>配置说明：</strong><br>
-                        所有配置都保存在 <code>github-api.js</code> 文件中。<br><br>
-                        需要配置的内容：<br>
-                        1. <strong>ADMIN_PASSWORD</strong> - 你的管理员密码<br>
-                        2. <strong>GITHUB_TOKEN</strong> - GitHub 访问令牌<br><br>
-                        获取 Token：<br>
-                        GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens → 勾选 Contents (Read and Write)
-                    </div>
-                </div>
-                <div class="personal-section">
-                    <button class="toolbar-btn primary" onclick="testConnection()" style="width:100%;padding:10px;">测试连接</button>
-                    <button class="toolbar-btn" onclick="initDatabase()" style="width:100%;padding:10px;margin-top:8px;">初始化数据库</button>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- Personalization Panel -->
     <div class="personal-overlay" id="personalOverlay">
