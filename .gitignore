@@ -1,5 +1,9 @@
-node_modules
-storage/
-.env
-.DS_Store
-*.log
+﻿# IDE
+.idea/
+*.iml
+
+# Local scripts
+*.ps1
+*.cmd
+*.py
+public.zip
