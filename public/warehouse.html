@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -1056,11 +1056,7 @@
                     <div class="settings-popup-arrow"></div>
                     <div class="settings-popup-item" onclick="openConfigPanel(); closeSettingsPopup();">
                         <span class="popup-icon">🔧</span>
-<<<<<<< HEAD
                         <span class="popup-label">系统配置</span>
-=======
-                        <span class="popup-label">GitHub配置</span>
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
                     </div>
                     <div class="settings-popup-item" onclick="openPersonalPanel(); closeSettingsPopup();">
                         <span class="popup-icon">🎨</span>
@@ -1159,12 +1155,7 @@
     <script src="github-api.js"></script>
     <script>
         const API_BASE = '';
-<<<<<<< HEAD
         let isAdmin = false;
-=======
-        let isAdmin = localStorage.getItem('warehouse_admin') === 'true';
-        let githubToken = localStorage.getItem('github_token') || '';
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
         let currentProject = null;
         let currentFolder = null;
         let selectedItems = [];
@@ -1211,7 +1202,6 @@
             const adminBtn = document.getElementById('adminBtn');
             adminBtn.addEventListener('click', async () => {
                 if (isAdmin) return;
-<<<<<<< HEAD
 
                 // 检查配置是否完整
                 const configCheck = GitHubAPI.checkConfig();
@@ -1224,16 +1214,6 @@
                 showPasswordModal('请输入管理员密码', async (pwd) => {
                     try {
                         const result = await GitHubAPI.login(pwd);
-=======
-                // 首次使用，提示设置密码和Token
-                if (!getAdminPassword() && !githubToken) {
-                    showConfigModal();
-                    return;
-                }
-                showPasswordModal('请输入管理员密码', async (pwd) => {
-                    try {
-                        const result = await apiPost('/api/admin/login', { password: pwd });
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
                         if (result.success) {
                             isAdmin = true;
                             window.adminModeEnabled = true;
@@ -2787,7 +2767,6 @@
 
         // ===== GitHub配置面板 =====
         function openConfigPanel() {
-<<<<<<< HEAD
             const configCheck = GitHubAPI.checkConfig();
             const configStatus = document.getElementById('configStatus');
             const configDetails = document.getElementById('configDetails');
@@ -2807,18 +2786,11 @@
                 configDetails.innerHTML = '<div style="color:var(--text-light);font-size:13px;margin-top:8px;">请在 github-api.js 文件中填写以下配置</div>';
             }
 
-=======
-            const token = getToken();
-            const pwd = getAdminPassword();
-            document.getElementById('configToken').value = token || '';
-            document.getElementById('configPassword').value = pwd || '';
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
             document.getElementById('configOverlay').classList.add('show');
         }
         function closeConfigPanel() {
             document.getElementById('configOverlay').classList.remove('show');
         }
-<<<<<<< HEAD
         async function testConnection() {
             const result = await GitHubAPI.testToken();
             if (result.success) {
@@ -2835,30 +2807,6 @@
             }
             if (!isAdmin) {
                 showToast('需要管理员权限', 'error');
-=======
-        async function saveConfig() {
-            const token = document.getElementById('configToken').value.trim();
-            const password = document.getElementById('configPassword').value;
-            if (token) {
-                const test = await GitHubAPI.testToken(token);
-                if (!test.success) {
-                    showToast('GitHub Token 验证失败', 'error');
-                    return;
-                }
-                setToken(token);
-                githubToken = token;
-                showToast('GitHub Token 已保存', 'success');
-            }
-            if (password) {
-                setAdminPassword(password);
-                showToast('管理员密码已保存', 'success');
-            }
-            closeConfigPanel();
-        }
-        async function initDatabase() {
-            if (!getToken()) {
-                showToast('请先配置 GitHub Token', 'error');
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
                 return;
             }
             try {
@@ -2868,7 +2816,6 @@
                 showToast('初始化失败: ' + e.message, 'error');
             }
         }
-<<<<<<< HEAD
 =======
         function showConfigModal() {
             openConfigPanel();
@@ -2923,14 +2870,10 @@
             <div class="personal-header">
 <<<<<<< HEAD
                 <h2>系统配置状态</h2>
-=======
-                <h2>GitHub配置</h2>
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
                 <button class="personal-close" onclick="closeConfigPanel()">&times;</button>
             </div>
             <div class="personal-body">
                 <div class="personal-section">
-<<<<<<< HEAD
                     <div class="personal-label">配置状态</div>
                     <div id="configStatus" style="padding:12px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;margin-top:8px;font-size:14px;">检查中...</div>
                     <div id="configDetails"></div>
@@ -2948,20 +2891,6 @@
                 </div>
                 <div class="personal-section">
                     <button class="toolbar-btn primary" onclick="testConnection()" style="width:100%;padding:10px;">测试连接</button>
-=======
-                    <div class="personal-label">GitHub Token <span style="color:var(--text-light);font-size:12px">(用于数据存储)</span></div>
-                    <input type="password" id="configToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" style="width:100%;padding:8px 12px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;margin-top:8px;">
-                    <div style="color:var(--text-light);font-size:12px;margin-top:6px;">
-                        获取方式: GitHub Settings → Developer settings → Personal access tokens → Tokens (classic) → 勾选 repo 权限
-                    </div>
-                </div>
-                <div class="personal-section">
-                    <div class="personal-label">管理员密码</div>
-                    <input type="password" id="configPassword" placeholder="设置管理员密码" style="width:100%;padding:8px 12px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;margin-top:8px;">
-                </div>
-                <div class="personal-section">
-                    <button class="toolbar-btn primary" onclick="saveConfig()" style="width:100%;padding:10px;">保存配置</button>
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360
                     <button class="toolbar-btn" onclick="initDatabase()" style="width:100%;padding:10px;margin-top:8px;">初始化数据库</button>
                 </div>
             </div>
