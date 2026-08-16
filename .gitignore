@@ -7,3 +7,7 @@
 *.cmd
 *.py
 public.zip
+
+# Dependencies and uploads
+node_modules/
+storage/
