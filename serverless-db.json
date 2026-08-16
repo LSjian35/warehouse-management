@@ -1,0 +1,16 @@
+{
+  "projects": [
+    {
+      "id": 1,
+      "name": "C++ 学习",
+      "created_at": "2026-08-16T15:45:38.359Z"
+    }
+  ],
+  "folders": [],
+  "files": [],
+  "nextId": {
+    "project": 2,
+    "folder": 1,
+    "file": 1
+  }
+}
