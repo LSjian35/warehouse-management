@@ -109,7 +109,11 @@ async function githubRequest(url, method = 'GET', body = null) {
 }
 
 // ===== 数据库读写 =====
-async function loadDataFromGitHub() {
+async function loadDataFromGitHub(forceRefresh = false) {
+    if (dataCache && !forceRefresh) {
+        return dataCache;
+    }
+
     const config = checkConfig();
     if (!config.ok) {
         if (!dataCache) dataCache = createEmptyData();
@@ -141,34 +145,37 @@ async function saveDataToGitHub() {
     const config = checkConfig();
     if (!config.ok || !dataCache) return;
 
+    const content = btoa(unescape(encodeURIComponent(JSON.stringify(dataCache, null, 2))));
+    const payload = {
+        message: 'Update database',
+        content: content,
+        branch: CONFIG.BRANCH
+    };
+    if (dataSha) payload.sha = dataSha;
+
+    const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}`;
     try {
-        const getUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}?ref=${CONFIG.BRANCH}`;
-        let sha = dataSha;
-        try {
-            const getResult = await githubRequest(getUrl);
-            if (getResult.data && getResult.data.sha) {
-                sha = getResult.data.sha;
-            }
-        } catch (e) {
-            // 文件可能不存在
-        }
-
-        const content = btoa(unescape(encodeURIComponent(JSON.stringify(dataCache, null, 2))));
-        const payload = {
-            message: 'Update database',
-            content: content,
-            branch: CONFIG.BRANCH
-        };
-        if (sha) payload.sha = sha;
-
-        const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}`;
         const putResult = await githubRequest(putUrl, 'PUT', payload);
         if (putResult.data && putResult.data.content) {
             dataSha = putResult.data.content.sha;
         }
     } catch (e) {
-        console.error('保存数据到 GitHub 失败:', e.message);
-        throw e;
+        // SHA 过期或冲突，重新获取 SHA 后重试一次
+        if (e.message.includes('409') || e.message.includes('422')) {
+            const getUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}?ref=${CONFIG.BRANCH}`;
+            const getResult = await githubRequest(getUrl);
+            if (getResult.data && getResult.data.sha) {
+                dataSha = getResult.data.sha;
+                payload.sha = dataSha;
+                const retryResult = await githubRequest(putUrl, 'PUT', payload);
+                if (retryResult.data && retryResult.data.content) {
+                    dataSha = retryResult.data.content.sha;
+                }
+            }
+        } else {
+            console.error('保存数据到 GitHub 失败:', e.message);
+            throw e;
+        }
     }
 }
 
@@ -416,6 +423,7 @@ const GitHubAPI = {
         if (password === CONFIG.ADMIN_PASSWORD) {
             isAdminMode = true;
             window.adminModeEnabled = true;
+            localStorage.setItem('adminMode', 'true');
             return { success: true };
         }
         return { success: false, message: '密码错误' };
@@ -425,6 +433,7 @@ const GitHubAPI = {
     logout() {
         isAdminMode = false;
         window.adminModeEnabled = false;
+        localStorage.removeItem('adminMode');
     },
 
     // 测试 Token 是否有效
@@ -463,8 +472,13 @@ function setAdminToken() { /* 不再需要 */ }
 function getAdminPassword() { return CONFIG.ADMIN_PASSWORD; }
 function setAdminPassword() { /* 不再需要 */ }
 
-// 管理员模式标志
-window.adminModeEnabled = false;
+// 管理员模式标志（从 localStorage 恢复）
+if (localStorage.getItem('adminMode') === 'true') {
+    isAdminMode = true;
+    window.adminModeEnabled = true;
+} else {
+    window.adminModeEnabled = false;
+}
 
 // 全局暴露
 window.GitHubAPI = GitHubAPI;
