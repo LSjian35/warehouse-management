@@ -1742,7 +1742,8 @@
                         items.push({
                             id: f.id, type: 'file', name: f.name,
                             date: f.created_at || '-', itemType: f.type || '文件',
-                            size: f.size ? formatSize(f.size) : '-', rawType: f.type
+                            size: f.size ? formatSize(f.size) : '-', rawType: f.type,
+                            url: f.url || ''
                         });
                     });
                 } else {
@@ -1764,7 +1765,8 @@
                         items.push({
                             id: f.id, type: 'file', name: f.name,
                             date: f.created_at || '-', itemType: f.type || '文件',
-                            size: f.size ? formatSize(f.size) : '-', rawType: f.type
+                            size: f.size ? formatSize(f.size) : '-', rawType: f.type,
+                            url: f.url || ''
                         });
                     });
                 }
@@ -2106,33 +2108,36 @@
         function previewFile(id) {
             let file = currentItems.find(f => f.id === id);
             if (!file) {
-                fetch(API_BASE + '/api/files/' + id).then(r => r.json()).then(data => {
-                    if (data.error) return;
+                apiGet('/api/files/' + id).then(data => {
+                    if (!data) return;
                     openFilePreview(data);
-                });
+                }).catch(() => {});
                 return;
             }
             openFilePreview(file);
         }
         function openFilePreview(file) {
+            if (!file.url) {
+                showToast('文件地址不存在', 'error');
+                return;
+            }
             if (file.name && file.name.toLowerCase().endsWith('.url')) {
-                fetch(API_BASE + file.url)
+                fetch(file.url)
                     .then(r => r.text())
                     .then(text => {
                         const match = text.match(/URL=(.+)/i);
                         if (match) {
                             window.open(match[1].trim(), '_blank');
                         } else {
-                            window.open(API_BASE + '/api/files/' + file.id + '/preview', '_blank');
+                            window.open(file.url, '_blank');
                         }
                     })
                     .catch(() => {
-                        window.open(API_BASE + '/api/files/' + file.id + '/preview', '_blank');
+                        window.open(file.url, '_blank');
                     });
                 return;
             }
-            // 所有文件统一走服务端预览接口，新标签页打开
-            window.open(API_BASE + '/api/files/' + file.id + '/preview', '_blank');
+            window.open(file.url, '_blank');
         }
 
         function setSort(field) {
@@ -2303,8 +2308,7 @@
         async function copyFileUrl(id) {
             try {
                 const file = await apiGet(`/api/files/${id}`);
-                const url = window.location.origin + file.url;
-                await navigator.clipboard.writeText(url);
+                await navigator.clipboard.writeText(file.url);
                 showToast('文件地址已复制', 'success');
             } catch (err) {
                 showToast('复制失败', 'error');
@@ -2437,15 +2441,8 @@
                         formData.append('parent_id', parentId);
                         formData.append('parent_type', 'folder');
                         try {
-                            const response = await fetch(API_BASE + '/api/files', { method: 'POST', body: formData });
-                            console.log('[handleFolderUpload] 上传结果:', file.name, '状态:', response.status, 'ok:', response.ok);
-                            if (response.ok) {
-                                uploadedCount++;
-                            } else {
-                                const text = await response.text();
-                                console.error('[handleFolderUpload] 上传失败:', file.name, text);
-                                failedCount++;
-                            }
+                            await apiPost('/api/files', formData);
+                            uploadedCount++;
                         } catch (e) {
                             console.error('[handleFolderUpload] 上传异常:', file.name, e.message);
                             failedCount++;
@@ -2498,7 +2495,7 @@
             formData.append('parent_id', parentId);
             formData.append('parent_type', parentType);
             try {
-                await fetch(API_BASE + '/api/files', { method: 'POST', body: formData });
+                await apiPost('/api/files', formData);
                 closeModal();
                 await loadContents();
                 showToast('文件上传成功', 'success');
@@ -2550,8 +2547,17 @@
             selectedItems = [];
         }
 
-        function downloadFile(id) {
-            window.open(API_BASE + `/api/files/${id}/download`);
+        async function downloadFile(id) {
+            try {
+                const file = await apiGet(`/api/files/${id}`);
+                if (file && file.url) {
+                    window.open(file.url, '_blank');
+                } else {
+                    showToast('文件不存在', 'error');
+                }
+            } catch (err) {
+                showToast('下载失败', 'error');
+            }
         }
 
         // ==================== Modals ====================

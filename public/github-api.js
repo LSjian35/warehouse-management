@@ -97,7 +97,7 @@ async function githubRequest(url, method = 'GET', body = null) {
     }
     if (response.status === 422) {
         const err = await response.json();
-        throw new Error(err.message || '请求参数错误');
+        throw new Error(`GitHub API 错误 422: ${err.message || '请求参数错误'}`);
     }
     if (!response.ok) {
         const text = await response.text();
