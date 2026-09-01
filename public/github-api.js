@@ -184,7 +184,9 @@ async function uploadFileToGitHub(filename, base64Content) {
     const token = getToken();
     if (!token) throw new Error('GitHub Token 未配置');
 
-    const filePath = `${CONFIG.FILES_DIR}/${filename}`;
+    // 清理文件名，防止路径安全问题
+    const safeFilename = filename.replace(/^\/+|\/+$/g, '').replace(/\.{2}\//g, '');
+    const filePath = `${CONFIG.FILES_DIR}/${safeFilename}`;
 
     // 获取现有文件 SHA
     let sha = null;
@@ -199,7 +201,7 @@ async function uploadFileToGitHub(filename, base64Content) {
     }
 
     const payload = {
-        message: sha ? `Update ${filename}` : `Upload ${filename}`,
+        message: sha ? `Update ${safeFilename}` : `Upload ${safeFilename}`,
         content: base64Content,
         branch: CONFIG.BRANCH
     };
@@ -208,7 +210,8 @@ async function uploadFileToGitHub(filename, base64Content) {
     const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(filePath)}`;
     const putResult = await githubRequest(putUrl, 'PUT', payload);
     if (putResult.data && putResult.data.content) {
-        return `https://raw.githubusercontent.com/${CONFIG.OWNER}/${CONFIG.REPO}/${CONFIG.BRANCH}/${encodeURIComponent(filePath)}`;
+        // 使用 jsdelivr CDN（国内可访问）替代 raw.githubusercontent.com
+        return `https://cdn.jsdelivr.net/gh/${CONFIG.OWNER}/${CONFIG.REPO}@${CONFIG.BRANCH}/${filePath}`;
     }
     throw new Error('文件上传失败');
 }
