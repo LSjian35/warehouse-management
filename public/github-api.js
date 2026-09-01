@@ -211,7 +211,9 @@ async function uploadFileToGitHub(filename, base64Content) {
     const putResult = await githubRequest(putUrl, 'PUT', payload);
     if (putResult.data && putResult.data.content) {
         // 使用 jsdelivr CDN（国内可访问）替代 raw.githubusercontent.com
-        return `https://cdn.jsdelivr.net/gh/${CONFIG.OWNER}/${CONFIG.REPO}@${CONFIG.BRANCH}/${filePath}`;
+        // 路径分段编码，保留 / 作为分隔符
+        const encodedPath = filePath.split('/').map(p => encodeURIComponent(p)).join('/');
+        return `https://cdn.jsdelivr.net/gh/${CONFIG.OWNER}/${CONFIG.REPO}@${CONFIG.BRANCH}/${encodedPath}`;
     }
     throw new Error('文件上传失败');
 }
