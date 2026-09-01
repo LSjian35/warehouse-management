@@ -15,10 +15,22 @@
       "created_at": "2026-09-01T11:26:35.764Z"
     }
   ],
-  "files": [],
+  "files": [
+    {
+      "id": 1,
+      "name": "STL.html",
+      "original_name": "STL.html",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files%2FSTL.html",
+      "size": 912142,
+      "type": "text/html",
+      "parent_id": 1,
+      "parent_type": "folder",
+      "created_at": "2026-09-01T12:11:06.620Z"
+    }
+  ],
   "nextId": {
     "project": 3,
     "folder": 2,
-    "file": 1
+    "file": 2
   }
 }
