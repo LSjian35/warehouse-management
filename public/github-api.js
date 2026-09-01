@@ -156,8 +156,12 @@ async function saveDataToGitHub() {
     const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}`;
     try {
         const putResult = await githubRequest(putUrl, 'PUT', payload);
-        if (putResult.data && putResult.data.content) {
+        if (putResult.data && putResult.data.content && putResult.data.content.sha) {
             dataSha = putResult.data.content.sha;
+            console.log('[saveDataToGitHub] 保存成功, sha:', dataSha);
+        } else {
+            console.error('[saveDataToGitHub] 响应异常:', putResult);
+            throw new Error('GitHub 保存响应异常');
         }
     } catch (e) {
         // SHA 过期或冲突，重新获取 SHA 后重试一次
@@ -168,9 +172,14 @@ async function saveDataToGitHub() {
                 dataSha = getResult.data.sha;
                 payload.sha = dataSha;
                 const retryResult = await githubRequest(putUrl, 'PUT', payload);
-                if (retryResult.data && retryResult.data.content) {
+                if (retryResult.data && retryResult.data.content && retryResult.data.content.sha) {
                     dataSha = retryResult.data.content.sha;
+                    console.log('[saveDataToGitHub] 重试保存成功, sha:', dataSha);
+                } else {
+                    throw new Error('GitHub 重试保存失败');
                 }
+            } else {
+                throw new Error('无法获取最新 SHA');
             }
         } else {
             console.error('保存数据到 GitHub 失败:', e.message);
@@ -368,7 +377,9 @@ const GitHubAPI = {
         }
         const base64Content = btoa(binary);
 
+        console.log('[uploadFile] 开始上传:', file.name, '大小:', file.size);
         const downloadUrl = await uploadFileToGitHub(file.name, base64Content);
+        console.log('[uploadFile] GitHub文件上传成功, URL:', downloadUrl);
 
         const data = await loadDataFromGitHub();
         const fileRecord = {
@@ -384,7 +395,9 @@ const GitHubAPI = {
         };
 
         data.files.push(fileRecord);
+        console.log('[uploadFile] 保存数据库, 当前文件数:', data.files.length);
         await saveDataToGitHub();
+        console.log('[uploadFile] 数据库保存成功');
         return fileRecord;
     },
 
