@@ -11,3 +11,6 @@ public.zip
 # Dependencies and uploads
 node_modules/
 storage/
+
+# Runtime database (managed by GitHub API, do NOT commit)
+serverless-db.json
