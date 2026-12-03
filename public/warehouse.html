@@ -1133,7 +1133,7 @@
             <div class="modal-header" id="modalTitle">标题</div>
             <div class="modal-body">
                 <input type="text" id="modalInput" placeholder="请输入名称">
-                <input type="text" id="modalPassword" class="hidden" autocomplete="off" spellcheck="false" placeholder="粘贴 GitHub Token（只保存在本机）">
+                <input type="password" id="modalPassword" class="hidden" autocomplete="current-password" spellcheck="false" placeholder="管理员密码">
                 <input type="file" id="modalFile" class="hidden">
                 <input type="file" id="modalFolderUpload" class="hidden" webkitdirectory directory multiple>
                 <div class="modal-hint" id="modalHint"></div>
@@ -1188,7 +1188,7 @@
             if (configCheck.ok) {
                 loadProjects();
             } else {
-                showToast('系统配置不完整，请在 github-api.js 中填写配置', 'error');
+                showToast('系统配置不完整：请检查仓库名称配置（github-api.js 中的 OWNER/REPO）', 'error');
                 // 仍然尝试加载（会显示空状态）
                 loadProjects();
             }
@@ -1206,7 +1206,7 @@
                     return;
                 }
 
-                showPasswordModal('粘贴 GitHub Token（需要 Contents 读写权限，只保存在本机）', async (pwd) => {
+                showPasswordModal('请输入管理员密码', async (pwd) => {
                     try {
                         const result = await GitHubAPI.login(pwd);
                         if (result.success) {
@@ -1219,10 +1219,10 @@
                                 showToast('已进入管理员模式', 'success');
                             }
                         } else {
-                            showToast(result.message || 'Token 无效', 'error');
+                            showToast(result.message || '密码错误', 'error');
                         }
                     } catch (e) {
-                        showToast('验证失败: ' + e.message, 'error');
+                        showToast('登录失败: ' + e.message, 'error');
                     }
                 });
             });
@@ -2104,6 +2104,13 @@
             }
         }
 
+        // 历史数据里有 url 被 encodeURIComponent 过、路径分隔符变成 %2F 的记录。
+        // raw 对 %2F 的处理不稳，这里统一还原成真实的 /
+        function normalizeFileUrl(url) {
+            if (!url) return url;
+            return String(url).replace(/%2F/gi, '/').replace(/%2f/gi, '/');
+        }
+
         // ==================== File Preview ====================
         function previewFile(id) {
             let file = currentItems.find(f => f.id === id);
@@ -2121,6 +2128,7 @@
                 showToast('文件地址不存在', 'error');
                 return;
             }
+            file = Object.assign({}, file, { url: normalizeFileUrl(file.url) });
             if (file.name && file.name.toLowerCase().endsWith('.url')) {
                 fetch(file.url)
                     .then(r => r.text())
@@ -2137,6 +2145,30 @@
                     });
                 return;
             }
+
+            // .html/.htm/.svg：先取回源码，用 blob 打开，这样是「网页」而不是「源码文本」
+            const name = (file.name || '').toLowerCase();
+            if (name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.svg')) {
+                const mime = name.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
+                fetch(file.url)
+                    .then(r => {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.text();
+                    })
+                    .then(text => {
+                        const blob = new Blob([text], { type: mime + ';charset=utf-8' });
+                        const url = URL.createObjectURL(blob);
+                        window.open(url, '_blank');
+                        // 60 秒后释放，留足加载时间
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                    })
+                    .catch(err => {
+                        console.warn('[preview] 取回源码失败，改为直接打开:', err.message);
+                        window.open(file.url, '_blank');
+                    });
+                return;
+            }
+
             window.open(file.url, '_blank');
         }
 
@@ -2547,16 +2579,43 @@
             selectedItems = [];
         }
 
+        // 真正触发「下载」：<a download> 对同源有效，跨域直链会被忽略 download 属性，
+        // 所以先 fetch 成 blob 再下载，这样文件名也能保住。失败就退回直接打开。
+        async function forceDownload(url, filename) {
+            url = normalizeFileUrl(url);
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const blob = await res.blob();
+                const objUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = objUrl;
+                a.download = filename || 'download';
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
+                return true;
+            } catch (err) {
+                console.warn('[download] blob 方式失败，改为打开原链接:', err.message);
+                window.open(url, '_blank');
+                return false;
+            }
+        }
+
         async function downloadFile(id) {
             try {
                 const file = await apiGet(`/api/files/${id}`);
-                if (file && file.url) {
-                    window.open(file.url, '_blank');
-                } else {
+                if (!file || !file.url) {
                     showToast('文件不存在', 'error');
+                    return;
                 }
+                showToast('正在准备下载…', 'info');
+                const ok = await forceDownload(file.url, file.name || file.original_name);
+                if (ok) showToast('下载已开始: ' + (file.name || ''), 'success');
             } catch (err) {
-                showToast('下载失败', 'error');
+                showToast('下载失败: ' + err.message, 'error');
             }
         }
 

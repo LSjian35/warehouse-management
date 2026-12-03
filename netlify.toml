@@ -1,0 +1,19 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# 后端 API：所有写操作（上传/删除/改名/新建）都走这里
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# SPA 兜底（保持单页行为）
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

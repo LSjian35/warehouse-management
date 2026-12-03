@@ -12,9 +12,9 @@ const GITHUB_REPO = 'warehouse-management';
 const GITHUB_BRANCH = 'main';
 const DB_FILE_PATH = 'serverless-db.json';
 
-// 内存缓存
-dataCache = null;
-dataSha = null;
+// 内存缓存（原来是隐式全局，补上声明）
+let dataCache = null;
+let dataSha = null;
 
 // 修复文件名编码问题
 function fixFilename(name) {
@@ -492,17 +492,8 @@ app.delete('/api/files/:id', async (req, res) => {
 });
 
 // 移动文件
-app.patch('/api/files/:id', async (req, res) => {
-    const data = await initData();
-    const fileId = parseInt(req.params.id);
-    const { parent_id, parent_type } = req.body;
-    const file = data.files.find(f => f.id === fileId);
-    if (!file) return res.status(404).json({ error: '文件不存在' });
-    if (parent_id !== undefined) file.parent_id = parseInt(parent_id);
-    if (parent_type !== undefined) file.parent_type = parent_type;
-    await saveData();
-    res.json(file);
-});
+// 注意：PATCH /api/files/:id 已在上面（第 368 行）定义过，覆盖了移动和重命名。
+// Express 只会用第一个匹配的路由，这里原来那份重复定义是死代码，已删除。
 
 // 管理员登录验证
 app.post('/api/admin/login', (req, res) => {
@@ -522,7 +513,6 @@ app.post('/api/admin/login', (req, res) => {
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
-<<<<<<< HEAD
 
 // 本地开发时使用端口监听
 if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
@@ -531,6 +521,3 @@ if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
 }
 
 module.exports = app;
-=======
-PORT
->>>>>>> e283d85f67d8c8f7111d9900c52cc2d719a82360

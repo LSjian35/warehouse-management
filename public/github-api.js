@@ -1,20 +1,24 @@
 // ==================== GitHub API 前端封装 ====================
-// 仓库管理系统 - 纯前端版本（读写权限分离）
+// 仓库管理系统 - Netlify Functions 版（Token 只在服务器）
 //
 // ===== 安全模型（重要，别改回去）=====
-// 1. 浏览/下载只需要「只读 Token」，放在下面 CONFIG.READ_TOKEN 里。
-//    只读 Token 即使被别人看到，也只能读，不能改、不能删。
-// 2. 上传/改名/删除需要「读写 Token」，**绝不写进代码**。
-//    进入管理员模式时手动粘贴，只存在你自己浏览器的 localStorage 里。
-// 3. 仓库公开后，只读 Token 留空也能访问（匿名每小时 60 次额度）。
-// 4. 任何情况下都不要把读写 Token 写进这个文件、也不要提交到 git。
+// 1. 浏览/下载：仓库已公开，直接走 raw / jsdelivr 直链，浏览器不需要任何 Token。
+// 2. 读目录：直接调 api.github.com，公开仓库匿名即可（每小时 60 次额度）。
+//    CONFIG.READ_TOKEN 留空即可；真要填也只许填「只读」Token。
+// 3. 上传/改名/删除：全部走后端 /api/*。真正的读写 Token 只存在
+//    Netlify 环境变量 GITHUB_TOKEN 里，浏览器永远拿不到。
+// 4. 管理员登录：浏览器只提交密码到 /api/login，服务器校验后
+//    返回一个 HMAC 签名的会话令牌（12 小时有效），以后写操作带它即可。
+//    令牌泄露了也没用——它只能操作本站后端，不能直接改 GitHub。
+// 5. 任何情况下都不要把这个文件里塞进 GitHub Token 或明文密码。
 //
 
 // ===== 用户配置区域 =====
 const CONFIG = {
-    // 只读 Token：GitHub Fine-grained PAT，权限只勾 Contents -> Read-only
+    // 只读 Token：留空即可（公开仓库匿名可读）。
+    // 只有在遇到 GitHub 限流（403）时才需要填一个「只读」Fine-grained PAT。
     // 创建地址：https://github.com/settings/tokens?type=beta
-    // 留空则匿名访问（公开仓库可用，但每小时只有 60 次额度）
+    // ⚠️ 绝不能填读写 Token——那样又会把写权限暴露给所有人。
     READ_TOKEN: '',
 
     // GitHub 仓库信息（通常不需要修改）
@@ -33,19 +37,37 @@ let dataCache = null;
 let dataSha = null;
 let isAdminMode = false;
 
-// ===== 读写 Token 管理 =====
-const WRITE_TOKEN_KEY = 'ghWriteToken';
+// ===== 管理员会话管理 =====
+// 登录成功后，后端返回一个 HMAC 签名的会话令牌（不是 GitHub Token）。
+// 令牌里只含过期时间和随机串，泄露了也无法用来改 GitHub。
+const SESSION_KEY = 'adminSession';
+const SESSION_EXP_KEY = 'adminSessionExp';
 
-// 读取管理员 Token（只存在本机浏览器，不随页面发布）
-function getWriteToken() {
-    try { return localStorage.getItem(WRITE_TOKEN_KEY) || ''; } catch (e) { return ''; }
+function getSession() {
+    try {
+        const token = localStorage.getItem(SESSION_KEY);
+        if (!token) return '';
+        const exp = parseInt(localStorage.getItem(SESSION_EXP_KEY) || '0', 10);
+        if (!exp || Date.now() > exp) {
+            clearSession();
+            return '';
+        }
+        return token;
+    } catch (e) { return ''; }
 }
 
-function setWriteToken(token) {
+function setSession(token, ttlMs) {
     try {
-        if (token) localStorage.setItem(WRITE_TOKEN_KEY, token);
-        else localStorage.removeItem(WRITE_TOKEN_KEY);
-    } catch (e) { /* 隐私模式下 localStorage 可能不可用，忽略 */ }
+        localStorage.setItem(SESSION_KEY, token);
+        localStorage.setItem(SESSION_EXP_KEY, String(Date.now() + (ttlMs || 12 * 3600 * 1000)));
+    } catch (e) { /* 隐私模式忽略 */ }
+}
+
+function clearSession() {
+    try {
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(SESSION_EXP_KEY);
+    } catch (e) { /* 忽略 */ }
 }
 
 // ===== 配置检查 =====
@@ -60,18 +82,14 @@ function checkConfig() {
     };
 }
 
-function getToken(method) {
-    const m = (method || 'GET').toUpperCase();
-    // 读：只读 Token 优先，退回到管理员 Token（未配置只读 Token 时）
-    if (m === 'GET' || m === 'HEAD') {
-        return CONFIG.READ_TOKEN || getWriteToken();
-    }
-    // 写：只认管理员手动粘贴的 Token
-    return getWriteToken();
+// 读操作直接用浏览器请求 GitHub（仓库公开后匿名即可读）
+// 写操作一律走后端，浏览器永远拿不到 GitHub Token
+function getToken() {
+    return CONFIG.READ_TOKEN || '';
 }
 
 function hasWriteAccess() {
-    return isAdminMode && !!getWriteToken();
+    return isAdminMode && !!getSession();
 }
 
 // ===== 数据初始化 =====
@@ -84,16 +102,51 @@ function createEmptyData() {
     };
 }
 
-// ===== GitHub API 请求 =====
-async function githubRequest(url, method = 'GET', body = null) {
-    const m = (method || 'GET').toUpperCase();
-    const token = getToken(m);
+// ===== 后端请求（写操作用）=====
+// 所有会改仓库的动作都经过这里，GitHub Token 只在服务器端
+async function apiRequest(path, method = 'POST', body = null) {
+    const headers = { 'Content-Type': 'application/json' };
+    const session = getSession();
+    if (session) headers['Authorization'] = 'Bearer ' + session;
 
-    // 写操作没有管理员 Token 就直接报错，不发无效请求
-    if (m !== 'GET' && m !== 'HEAD' && !token) {
-        throw new Error('修改仓库需要管理员 Token，请先点击「管理员模式」粘贴 Token');
+    let response;
+    try {
+        response = await fetch('/api/' + path.replace(/^\//, ''), {
+            method,
+            headers,
+            body: body ? JSON.stringify(body) : null
+        });
+    } catch (e) {
+        throw new Error('无法连接后端服务，请确认已通过 Netlify 部署（含 Functions）');
     }
 
+    let data = null;
+    const text = await response.text();
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+
+    if (response.status === 401) {
+        clearSession();
+        isAdminMode = false;
+        window.adminModeEnabled = false;
+        localStorage.removeItem('adminMode');
+        throw new Error((data && data.error) || '登录已过期，请重新登录');
+    }
+    if (!response.ok) {
+        throw new Error((data && data.error) || `请求失败 HTTP ${response.status}`);
+    }
+    return data;
+}
+
+// ===== GitHub API 请求（只读）=====
+async function githubRequest(url, method = 'GET', body = null) {
+    const m = (method || 'GET').toUpperCase();
+
+    // 写操作不该走这里——防止将来又被误用成前端直连
+    if (m !== 'GET' && m !== 'HEAD') {
+        throw new Error('写操作必须走后端 apiRequest()，不允许在前端直接调用 GitHub');
+    }
+
+    const token = getToken();
     const headers = {
         'Accept': 'application/vnd.github.v3+json',
         'User-Agent': 'warehouse-app'
@@ -102,18 +155,13 @@ async function githubRequest(url, method = 'GET', body = null) {
         headers['Authorization'] = `token ${token}`;
     }
 
-    if (body && typeof body === 'object') {
-        headers['Content-Type'] = 'application/json';
-    }
-
     const response = await fetch(url, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : null
+        method: m,
+        headers
     });
 
     if (response.status === 401) {
-        throw new Error('GitHub Token 无效或已过期');
+        throw new Error('Token 无效或已过期');
     }
     if (response.status === 404) {
         return { status: 404, data: null };
@@ -164,90 +212,32 @@ async function loadDataFromGitHub(forceRefresh = false) {
     return dataCache;
 }
 
-async function saveDataToGitHub() {
-    const config = checkConfig();
-    if (!config.ok || !dataCache) return;
-
-    const content = btoa(unescape(encodeURIComponent(JSON.stringify(dataCache, null, 2))));
-    const payload = {
-        message: 'Update database',
-        content: content,
-        branch: CONFIG.BRANCH
-    };
-    if (dataSha) payload.sha = dataSha;
-
-    const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}`;
-    try {
-        const putResult = await githubRequest(putUrl, 'PUT', payload);
-        if (putResult.data && putResult.data.content && putResult.data.content.sha) {
-            dataSha = putResult.data.content.sha;
-            console.log('[saveDataToGitHub] 保存成功, sha:', dataSha);
-        } else {
-            console.error('[saveDataToGitHub] 响应异常:', putResult);
-            throw new Error('GitHub 保存响应异常');
-        }
-    } catch (e) {
-        // SHA 过期或冲突，重新获取 SHA 后重试一次
-        if (e.message.includes('409') || e.message.includes('422')) {
-            const getUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}?ref=${CONFIG.BRANCH}`;
-            const getResult = await githubRequest(getUrl);
-            if (getResult.data && getResult.data.sha) {
-                dataSha = getResult.data.sha;
-                payload.sha = dataSha;
-                const retryResult = await githubRequest(putUrl, 'PUT', payload);
-                if (retryResult.data && retryResult.data.content && retryResult.data.content.sha) {
-                    dataSha = retryResult.data.content.sha;
-                    console.log('[saveDataToGitHub] 重试保存成功, sha:', dataSha);
-                } else {
-                    throw new Error('GitHub 重试保存失败');
-                }
-            } else {
-                throw new Error('无法获取最新 SHA');
-            }
-        } else {
-            console.error('保存数据到 GitHub 失败:', e.message);
-            throw e;
-        }
-    }
+// 数据库不再由前端直接写 GitHub。
+// 前端只维护本地 dataCache，每个写操作交给后端一次性完成（读-改-写都在服务器），
+// 这样既不会泄露 Token，也不会出现多人同时改导致的 SHA 冲突。
+function saveDataToGitHub() {
+    // 保留这个函数名是为了兼容旧调用；真正的持久化由各写操作调用 apiRequest 完成。
+    return Promise.resolve();
 }
 
-// ===== 文件上传到 GitHub =====
-async function uploadFileToGitHub(filename, base64Content) {
-    const token = getToken();
-    if (!token) throw new Error('GitHub Token 未配置');
+// 写操作成功后刷新本地缓存，保证界面拿到最新数据
+async function refreshDataCache() {
+    dataCache = null;
+    dataSha = null;
+    return await loadDataFromGitHub(true);
+}
 
-    // 清理文件名，防止路径安全问题
-    const safeFilename = filename.replace(/^\/+|\/+$/g, '').replace(/\.{2}\//g, '');
-    const filePath = `${CONFIG.FILES_DIR}/${safeFilename}`;
-
-    // 获取现有文件 SHA
-    let sha = null;
-    try {
-        const getUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(filePath)}?ref=${CONFIG.BRANCH}`;
-        const getResult = await githubRequest(getUrl);
-        if (getResult.data && getResult.data.sha) {
-            sha = getResult.data.sha;
-        }
-    } catch (e) {
-        // 文件不存在
-    }
-
-    const payload = {
-        message: sha ? `Update ${safeFilename}` : `Upload ${safeFilename}`,
-        content: base64Content,
-        branch: CONFIG.BRANCH
-    };
-    if (sha) payload.sha = sha;
-
-    const putUrl = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(filePath)}`;
-    const putResult = await githubRequest(putUrl, 'PUT', payload);
-    if (putResult.data && putResult.data.content) {
-        // 使用 jsdelivr CDN（国内可访问）替代 raw.githubusercontent.com
-        // 路径分段编码，保留 / 作为分隔符
-        const encodedPath = filePath.split('/').map(p => encodeURIComponent(p)).join('/');
-        return `https://cdn.jsdelivr.net/gh/${CONFIG.OWNER}/${CONFIG.REPO}@${CONFIG.BRANCH}/${encodedPath}`;
-    }
-    throw new Error('文件上传失败');
+// ===== 文件上传（走后端）=====
+// 前端只负责把文件读成 base64，上传和写数据库都由服务器完成
+async function uploadFileToBackend(filename, base64Content, meta) {
+    return await apiRequest('files', 'POST', {
+        name: filename,
+        base64: base64Content,
+        size: meta.size,
+        mime: meta.mime,
+        parent_id: meta.parent_id,
+        parent_type: meta.parent_type
+    });
 }
 
 // ===== API 接口 =====
@@ -263,36 +253,22 @@ const GitHubAPI = {
 
     async createProject(name) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const project = {
-            id: data.nextId.project++,
-            name,
-            created_at: new Date().toISOString()
-        };
-        data.projects.push(project);
-        await saveDataToGitHub();
+        const project = await apiRequest('projects', 'POST', { name });
+        await refreshDataCache();
         return project;
     },
 
     async deleteProject(id) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const projectId = parseInt(id);
-        data.files = data.files.filter(f => !(f.parent_id === projectId && f.parent_type === 'project'));
-        data.folders = data.folders.filter(f => f.project_id !== projectId);
-        data.projects = data.projects.filter(p => p.id !== projectId);
-        await saveDataToGitHub();
-        return { message: '项目已删除' };
+        const result = await apiRequest('projects/' + id, 'DELETE');
+        await refreshDataCache();
+        return result;
     },
 
     async renameProject(id, name) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const projectId = parseInt(id);
-        const project = data.projects.find(p => p.id === projectId);
-        if (!project) throw new Error('项目不存在');
-        project.name = name;
-        await saveDataToGitHub();
+        const project = await apiRequest('projects/' + id, 'PATCH', { name });
+        await refreshDataCache();
         return project;
     },
 
@@ -314,66 +290,22 @@ const GitHubAPI = {
 
     async createFolder(name, project_id, parent_folder_id) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const folder = {
-            id: data.nextId.folder++,
-            name,
-            project_id: parseInt(project_id),
-            parent_folder_id: parent_folder_id ? parseInt(parent_folder_id) : null,
-            created_at: new Date().toISOString()
-        };
-        data.folders.push(folder);
-        await saveDataToGitHub();
+        const folder = await apiRequest('folders', 'POST', { name, project_id, parent_folder_id });
+        await refreshDataCache();
         return folder;
     },
 
     async deleteFolder(id) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const folderId = parseInt(id);
-
-        function getAllSubFolderIds(parentId) {
-            const ids = [parentId];
-            const children = data.folders.filter(f => f.parent_folder_id === parentId);
-            for (const child of children) {
-                ids.push(...getAllSubFolderIds(child.id));
-            }
-            return ids;
-        }
-
-        const allFolderIds = getAllSubFolderIds(folderId);
-        data.files = data.files.filter(f => !(f.parent_type === 'folder' && allFolderIds.includes(f.parent_id)));
-        data.folders = data.folders.filter(f => !allFolderIds.includes(f.id));
-        await saveDataToGitHub();
-        return { message: '文件夹已删除' };
+        const result = await apiRequest('folders/' + id, 'DELETE');
+        await refreshDataCache();
+        return result;
     },
 
     async patchFolder(id, updates) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const folderId = parseInt(id);
-        const folder = data.folders.find(f => f.id === folderId);
-        if (!folder) throw new Error('文件夹不存在');
-
-        if (updates.parent_folder_id !== undefined) {
-            if (updates.parent_folder_id === folderId) {
-                throw new Error('不能移动到自身');
-            }
-            function isDescendant(parentId, childId) {
-                const children = data.folders.filter(f => f.parent_folder_id === parentId);
-                for (const child of children) {
-                    if (child.id === childId) return true;
-                    if (isDescendant(child.id, childId)) return true;
-                }
-                return false;
-            }
-            if (updates.parent_folder_id && isDescendant(folderId, parseInt(updates.parent_folder_id))) {
-                throw new Error('不能移动到子文件夹中');
-            }
-            folder.parent_folder_id = updates.parent_folder_id ? parseInt(updates.parent_folder_id) : null;
-        }
-        if (updates.name !== undefined) folder.name = updates.name;
-        await saveDataToGitHub();
+        const folder = await apiRequest('folders/' + id, 'PATCH', updates);
+        await refreshDataCache();
         return folder;
     },
 
@@ -401,148 +333,154 @@ const GitHubAPI = {
         const base64Content = btoa(binary);
 
         console.log('[uploadFile] 开始上传:', file.name, '大小:', file.size);
-        const downloadUrl = await uploadFileToGitHub(file.name, base64Content);
-        console.log('[uploadFile] GitHub文件上传成功, URL:', downloadUrl);
-
-        const data = await loadDataFromGitHub();
-        const fileRecord = {
-            id: data.nextId.file++,
-            name: file.name,
-            original_name: file.name,
-            url: downloadUrl,
+        const fileRecord = await uploadFileToBackend(file.name, base64Content, {
             size: file.size,
-            type: file.type,
-            parent_id: parseInt(parent_id),
-            parent_type: parent_type,
-            created_at: new Date().toISOString()
-        };
+            mime: file.type,
+            parent_id: parent_id,
+            parent_type: parent_type
+        });
+        console.log('[uploadFile] 上传成功, URL:', fileRecord && fileRecord.url);
 
-        data.files.push(fileRecord);
-        console.log('[uploadFile] 保存数据库, 当前文件数:', data.files.length);
-        await saveDataToGitHub();
-        console.log('[uploadFile] 数据库保存成功');
+        await refreshDataCache();
         return fileRecord;
     },
 
     async deleteFile(id) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const fileId = parseInt(id);
-        data.files = data.files.filter(f => f.id !== fileId);
-        await saveDataToGitHub();
-        return { message: '文件已删除' };
+        const result = await apiRequest('files/' + id, 'DELETE');
+        await refreshDataCache();
+        return result;
     },
 
     async patchFile(id, updates) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        const data = await loadDataFromGitHub();
-        const fileId = parseInt(id);
-        const file = data.files.find(f => f.id === fileId);
-        if (!file) throw new Error('文件不存在');
-        if (updates.parent_id !== undefined) file.parent_id = parseInt(updates.parent_id);
-        if (updates.parent_type !== undefined) file.parent_type = updates.parent_type;
-        if (updates.name !== undefined) {
-            file.name = updates.name;
-            file.original_name = updates.name;
-        }
-        await saveDataToGitHub();
-        return file;
+        const result = await apiRequest('files/' + id, 'PATCH', updates);
+        await refreshDataCache();
+        return result;
     },
 
-    // 管理员登录：粘贴一个拥有 Contents 读写权限的 Token
-    // Token 只保存在本机 localStorage，不会上传到任何服务器
-    async login(token) {
-        const t = (token || '').trim();
-        if (!t) {
-            return { success: false, message: '请输入 GitHub Token' };
+    // 管理员登录：只提交密码，由后端校验。
+    // 密码本身不会以明文留在浏览器里，后端只会返回一个 12 小时有效的会话令牌。
+    async login(password) {
+        const pwd = (password || '').trim();
+        if (!pwd) {
+            return { success: false, message: '请输入管理员密码' };
         }
 
         try {
-            const res = await fetch(`https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}`, {
-                headers: {
-                    'Authorization': `token ${t}`,
-                    'Accept': 'application/vnd.github.v3+json',
-                    'User-Agent': 'warehouse-app'
-                }
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: pwd })
             });
 
-            if (res.status === 401) return { success: false, message: 'Token 无效或已过期' };
-            if (res.status === 404) return { success: false, message: '该 Token 无权访问此仓库' };
-            if (!res.ok) return { success: false, message: '验证失败 HTTP ' + res.status };
+            let data = null;
+            try { data = await res.json(); } catch (e) { data = null; }
 
-            const repo = await res.json();
-            if (!repo.permissions || !repo.permissions.push) {
-                return { success: false, message: '这是只读 Token，无法上传或删除文件' };
+            if (res.status === 404) {
+                return { success: false, message: '后端未部署：请在 Netlify 上启用 Functions 后重试' };
+            }
+            if (!res.ok) {
+                return { success: false, message: (data && data.error) || ('密码错误 (HTTP ' + res.status + ')') };
+            }
+            if (!data || !data.token) {
+                return { success: false, message: '后端响应异常，未返回会话令牌' };
             }
 
-            setWriteToken(t);
+            setSession(data.token, (data.expiresIn || 43200) * 1000);
             isAdminMode = true;
             window.adminModeEnabled = true;
             localStorage.setItem('adminMode', 'true');
+
+            // 顺手确认运维配置是否完整（缺配置会在写操作时才报错，这里提前暴露）
+            try {
+                const health = await apiRequest('health', 'GET');
+                if (health && health.warnings && health.warnings.length) {
+                    console.warn('[login] 后端配置提醒:', health.warnings);
+                }
+            } catch (e) { /* health 失败不影响登录 */ }
+
             return { success: true };
         } catch (e) {
-            return { success: false, message: '网络错误: ' + e.message };
+            return { success: false, message: '无法连接后端：' + e.message };
         }
     },
 
-    // 退出管理员模式（同时清除本机保存的 Token）
+    // 退出管理员模式（服务端会话无法主动撤销，清除本地令牌即可）
     logout() {
         isAdminMode = false;
         window.adminModeEnabled = false;
-        setWriteToken('');
+        clearSession();
         localStorage.removeItem('adminMode');
     },
 
-    // 检查两类 Token 的状态，排查问题时用
+    // 检查运行状态，排查问题时用
     async testToken() {
         const config = checkConfig();
         if (!config.ok) {
             return { success: false, message: config.message };
         }
 
-        async function probe(method, label) {
-            const token = getToken(method);
+        // 1) 读：匿名（或只读 Token）能否拿到仓库信息
+        let read = { label: 'read', ok: false };
+        try {
+            const token = getToken();
             const headers = {
                 'Accept': 'application/vnd.github.v3+json',
                 'User-Agent': 'warehouse-app'
             };
             if (token) headers['Authorization'] = `token ${token}`;
-            try {
-                const res = await fetch(`https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}`, { headers });
-                if (!res.ok) return { label, ok: false, status: res.status };
+            const res = await fetch(`https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}`, { headers });
+            if (res.ok) {
                 const data = await res.json();
-                return {
-                    label,
+                read = {
+                    label: 'read',
                     ok: true,
                     repo: data.full_name,
                     private: data.private,
-                    canWrite: !!(data.permissions && data.permissions.push),
                     anonymous: !token
                 };
-            } catch (e) {
-                return { label, ok: false, error: e.message };
+            } else {
+                read = { label: 'read', ok: false, status: res.status };
             }
+        } catch (e) {
+            read = { label: 'read', ok: false, error: e.message };
         }
 
-        const read = await probe('GET', 'read');
-        const write = await probe('PUT', 'write');
-        return { success: read.ok, read, write };
+        // 2) 写：只问后端「你有没有配好」，不暴露 Token
+        let backend = { label: 'backend', ok: false };
+        try {
+            const health = await apiRequest('health', 'GET');
+            backend = {
+                label: 'backend',
+                ok: !!(health && health.ok),
+                tokenConfigured: !!(health && health.tokenConfigured),
+                branch: health && health.branch,
+                warnings: (health && health.warnings) || []
+            };
+        } catch (e) {
+            backend = { label: 'backend', ok: false, error: e.message };
+        }
+
+        return { success: read.ok, read, backend, loggedIn: !!getSession() };
     },
 
+    // 用代码把数据库重置为空（危险操作，仅管理员可用）
     async initDatabase() {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
-        dataCache = createEmptyData();
+        await apiRequest('database/reset', 'POST', { confirm: true });
+        dataCache = null;
         dataSha = null;
-        await saveDataToGitHub();
+        return await loadDataFromGitHub(true);
     }
 };
 
 // ===== 兼容旧代码 =====
-function getAdminToken() { return getWriteToken(); }
-function setAdminToken(token) { setWriteToken(token); }
+function getAdminToken() { return ''; }
+function setAdminToken() { /* 旧接口已废弃：Token 不再存前端 */ }
 
-// 管理员模式标志（从 localStorage 恢复；Token 已清除时自动失效）
-if (localStorage.getItem('adminMode') === 'true' && getWriteToken()) {
+// 管理员模式标志（从 localStorage 恢复；没有有效会话就自动失效）
+if (localStorage.getItem('adminMode') === 'true' && getSession()) {
     isAdminMode = true;
     window.adminModeEnabled = true;
 } else {
