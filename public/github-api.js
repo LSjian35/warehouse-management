@@ -1,23 +1,21 @@
 // ==================== GitHub API 前端封装 ====================
-// 仓库管理系统 - 纯前端版本（内置配置版）
-// 部署前请先填写下方的 CONFIG 配置
+// 仓库管理系统 - 纯前端版本（读写权限分离）
 //
-// 使用说明：
-// 1. 访客：无需任何操作，直接浏览和下载文件
-// 2. 管理员：点击"管理员模式"按钮，输入密码即可上传/删除
+// ===== 安全模型（重要，别改回去）=====
+// 1. 浏览/下载只需要「只读 Token」，放在下面 CONFIG.READ_TOKEN 里。
+//    只读 Token 即使被别人看到，也只能读，不能改、不能删。
+// 2. 上传/改名/删除需要「读写 Token」，**绝不写进代码**。
+//    进入管理员模式时手动粘贴，只存在你自己浏览器的 localStorage 里。
+// 3. 仓库公开后，只读 Token 留空也能访问（匿名每小时 60 次额度）。
+// 4. 任何情况下都不要把读写 Token 写进这个文件、也不要提交到 git。
 //
 
-// ===== 用户配置区域（部署前必须填写）=====
+// ===== 用户配置区域 =====
 const CONFIG = {
-    // 你的管理员密码（自己记住的简单密码，如你的生日、手机号等）
-    // 留空则任何人都可以进入管理员模式（不推荐）
-    ADMIN_PASSWORD: 'trip:59880723',
-
-    // GitHub Fine-grained Personal Access Token
-    // 需要权限：Contents -> Read and Write
+    // 只读 Token：GitHub Fine-grained PAT，权限只勾 Contents -> Read-only
     // 创建地址：https://github.com/settings/tokens?type=beta
-    // 这个 Token 用于读写仓库数据，内置在代码中方便使用
-    GITHUB_TOKEN: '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',
+    // 留空则匿名访问（公开仓库可用，但每小时只有 60 次额度）
+    READ_TOKEN: '',
 
     // GitHub 仓库信息（通常不需要修改）
     OWNER: 'LSjian35',
@@ -35,10 +33,24 @@ let dataCache = null;
 let dataSha = null;
 let isAdminMode = false;
 
+// ===== 读写 Token 管理 =====
+const WRITE_TOKEN_KEY = 'ghWriteToken';
+
+// 读取管理员 Token（只存在本机浏览器，不随页面发布）
+function getWriteToken() {
+    try { return localStorage.getItem(WRITE_TOKEN_KEY) || ''; } catch (e) { return ''; }
+}
+
+function setWriteToken(token) {
+    try {
+        if (token) localStorage.setItem(WRITE_TOKEN_KEY, token);
+        else localStorage.removeItem(WRITE_TOKEN_KEY);
+    } catch (e) { /* 隐私模式下 localStorage 可能不可用，忽略 */ }
+}
+
 // ===== 配置检查 =====
 function checkConfig() {
     const missing = [];
-    if (!CONFIG.GITHUB_TOKEN) missing.push('GITHUB_TOKEN');
     if (!CONFIG.OWNER) missing.push('OWNER');
     if (!CONFIG.REPO) missing.push('REPO');
     return {
@@ -48,12 +60,18 @@ function checkConfig() {
     };
 }
 
-function getToken() {
-    return CONFIG.GITHUB_TOKEN;
+function getToken(method) {
+    const m = (method || 'GET').toUpperCase();
+    // 读：只读 Token 优先，退回到管理员 Token（未配置只读 Token 时）
+    if (m === 'GET' || m === 'HEAD') {
+        return CONFIG.READ_TOKEN || getWriteToken();
+    }
+    // 写：只认管理员手动粘贴的 Token
+    return getWriteToken();
 }
 
 function hasWriteAccess() {
-    return isAdminMode;
+    return isAdminMode && !!getWriteToken();
 }
 
 // ===== 数据初始化 =====
@@ -68,16 +86,21 @@ function createEmptyData() {
 
 // ===== GitHub API 请求 =====
 async function githubRequest(url, method = 'GET', body = null) {
-    const token = getToken();
-    if (!token) {
-        throw new Error('GitHub Token 未配置，请在 github-api.js 中填写 CONFIG.GITHUB_TOKEN');
+    const m = (method || 'GET').toUpperCase();
+    const token = getToken(m);
+
+    // 写操作没有管理员 Token 就直接报错，不发无效请求
+    if (m !== 'GET' && m !== 'HEAD' && !token) {
+        throw new Error('修改仓库需要管理员 Token，请先点击「管理员模式」粘贴 Token');
     }
 
     const headers = {
-        'Authorization': `token ${token}`,
         'Accept': 'application/vnd.github.v3+json',
         'User-Agent': 'warehouse-app'
     };
+    if (token) {
+        headers['Authorization'] = `token ${token}`;
+    }
 
     if (body && typeof body === 'object') {
         headers['Content-Type'] = 'application/json';
@@ -90,7 +113,7 @@ async function githubRequest(url, method = 'GET', body = null) {
     });
 
     if (response.status === 401) {
-        throw new Error('GitHub Token 无效或已过期，请检查 CONFIG.GITHUB_TOKEN');
+        throw new Error('GitHub Token 无效或已过期');
     }
     if (response.status === 404) {
         return { status: 404, data: null };
@@ -426,54 +449,84 @@ const GitHubAPI = {
         return file;
     },
 
-    // 管理员登录（纯前端验证）
-    async login(password) {
-        const config = checkConfig();
-        if (!config.ok) {
-            return { success: false, message: '系统配置不完整: ' + config.message };
+    // 管理员登录：粘贴一个拥有 Contents 读写权限的 Token
+    // Token 只保存在本机 localStorage，不会上传到任何服务器
+    async login(token) {
+        const t = (token || '').trim();
+        if (!t) {
+            return { success: false, message: '请输入 GitHub Token' };
         }
 
-        // 如果未设置密码，则任何密码都可以通过（用于首次配置）
-        if (!CONFIG.ADMIN_PASSWORD) {
-            return { success: true, message: '警告：未设置管理员密码，当前任何人都可以进入管理员模式' };
-        }
+        try {
+            const res = await fetch(`https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}`, {
+                headers: {
+                    'Authorization': `token ${t}`,
+                    'Accept': 'application/vnd.github.v3+json',
+                    'User-Agent': 'warehouse-app'
+                }
+            });
 
-        if (password === CONFIG.ADMIN_PASSWORD) {
+            if (res.status === 401) return { success: false, message: 'Token 无效或已过期' };
+            if (res.status === 404) return { success: false, message: '该 Token 无权访问此仓库' };
+            if (!res.ok) return { success: false, message: '验证失败 HTTP ' + res.status };
+
+            const repo = await res.json();
+            if (!repo.permissions || !repo.permissions.push) {
+                return { success: false, message: '这是只读 Token，无法上传或删除文件' };
+            }
+
+            setWriteToken(t);
             isAdminMode = true;
             window.adminModeEnabled = true;
             localStorage.setItem('adminMode', 'true');
             return { success: true };
+        } catch (e) {
+            return { success: false, message: '网络错误: ' + e.message };
         }
-        return { success: false, message: '密码错误' };
     },
 
-    // 退出管理员模式
+    // 退出管理员模式（同时清除本机保存的 Token）
     logout() {
         isAdminMode = false;
         window.adminModeEnabled = false;
+        setWriteToken('');
         localStorage.removeItem('adminMode');
     },
 
-    // 测试 Token 是否有效
+    // 检查两类 Token 的状态，排查问题时用
     async testToken() {
         const config = checkConfig();
         if (!config.ok) {
             return { success: false, message: config.message };
         }
-        try {
-            const url = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}`;
-            const result = await githubRequest(url);
-            if (result.data) {
+
+        async function probe(method, label) {
+            const token = getToken(method);
+            const headers = {
+                'Accept': 'application/vnd.github.v3+json',
+                'User-Agent': 'warehouse-app'
+            };
+            if (token) headers['Authorization'] = `token ${token}`;
+            try {
+                const res = await fetch(`https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}`, { headers });
+                if (!res.ok) return { label, ok: false, status: res.status };
+                const data = await res.json();
                 return {
-                    success: true,
-                    repo: result.data.full_name,
-                    private: result.data.private
+                    label,
+                    ok: true,
+                    repo: data.full_name,
+                    private: data.private,
+                    canWrite: !!(data.permissions && data.permissions.push),
+                    anonymous: !token
                 };
+            } catch (e) {
+                return { label, ok: false, error: e.message };
             }
-            return { success: false, message: '无法访问仓库' };
-        } catch (e) {
-            return { success: false, message: e.message };
         }
+
+        const read = await probe('GET', 'read');
+        const write = await probe('PUT', 'write');
+        return { success: read.ok, read, write };
     },
 
     async initDatabase() {
@@ -485,17 +538,19 @@ const GitHubAPI = {
 };
 
 // ===== 兼容旧代码 =====
-function getAdminToken() { return CONFIG.GITHUB_TOKEN; }
-function setAdminToken() { /* 不再需要 */ }
-function getAdminPassword() { return CONFIG.ADMIN_PASSWORD; }
-function setAdminPassword() { /* 不再需要 */ }
+function getAdminToken() { return getWriteToken(); }
+function setAdminToken(token) { setWriteToken(token); }
 
-// 管理员模式标志（从 localStorage 恢复）
-if (localStorage.getItem('adminMode') === 'true') {
+// 管理员模式标志（从 localStorage 恢复；Token 已清除时自动失效）
+if (localStorage.getItem('adminMode') === 'true' && getWriteToken()) {
     isAdminMode = true;
     window.adminModeEnabled = true;
 } else {
+    isAdminMode = false;
     window.adminModeEnabled = false;
+    if (localStorage.getItem('adminMode') === 'true') {
+        localStorage.removeItem('adminMode');
+    }
 }
 
 // 全局暴露
