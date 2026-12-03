@@ -2340,7 +2340,7 @@
         async function copyFileUrl(id) {
             try {
                 const file = await apiGet(`/api/files/${id}`);
-                await navigator.clipboard.writeText(file.url);
+                await navigator.clipboard.writeText(normalizeFileUrl(file.url));
                 showToast('文件地址已复制', 'success');
             } catch (err) {
                 showToast('复制失败', 'error');
@@ -2376,7 +2376,7 @@
                         ['大小', formatSize(file.size)],
                         ['MIME类型', file.type || '-'],
                         ['创建时间', formatDate(file.created_at)],
-                        ['地址', window.location.origin + file.url]
+                        ['地址', file.url ? (/^https?:\/\//i.test(file.url) ? normalizeFileUrl(file.url) : window.location.origin + file.url) : '-']
                     ];
                 } catch (err) {
                     showToast('获取属性失败', 'error');
