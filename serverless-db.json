@@ -1,36 +1,16 @@
 {
   "projects": [
     {
-      "id": 2,
-      "name": "C++ 学习",
-      "created_at": "2026-08-31T12:14:58.112Z"
-    }
-  ],
-  "folders": [
-    {
       "id": 1,
-      "name": "基础函数",
-      "project_id": 2,
-      "parent_folder_id": null,
-      "created_at": "2026-09-01T11:26:35.764Z"
+      "name": "C++ 学习",
+      "created_at": "2026-12-03T11:41:46.371Z"
     }
   ],
-  "files": [
-    {
-      "id": 2,
-      "name": "STL.html",
-      "original_name": "STL.html",
-      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files%2FSTL.html",
-      "size": 912142,
-      "type": "text/html",
-      "parent_id": 1,
-      "parent_type": "folder",
-      "created_at": "2026-09-01T12:34:00.960Z"
-    }
-  ],
+  "folders": [],
+  "files": [],
   "nextId": {
-    "project": 4,
-    "folder": 2,
-    "file": 3
+    "project": 2,
+    "folder": 1,
+    "file": 1
   }
 }
