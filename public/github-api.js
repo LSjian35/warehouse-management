@@ -240,6 +240,69 @@ async function uploadFileToBackend(filename, base64Content, meta) {
     });
 }
 
+// ===== 大文件分片上传 =====
+// Netlify Function 的入站请求体上限是 6MB，超了直接 413。
+// 单文件 base64 后约放大 1.33 倍，所以原始文件超过 3.5MB 就必须分片。
+const SINGLE_UPLOAD_MAX = 3.5 * 1024 * 1024;       // 3.5MB 以内一次传完
+const CHUNK_RAW_SIZE = 3 * 1024 * 1024;            // 每片原始 3MB → base64 约 4MB
+
+// 把字节转 base64：分段处理，避免超大数组用 apply 爆栈
+function bytesToBase64(bytes) {
+    const STEP = 0x8000;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += STEP) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+    }
+    return btoa(binary);
+}
+
+function makeUploadId() {
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function reportUploadProgress(done, total, name) {
+    // warehouse.html 里如果定义了进度提示就用，没有就静默
+    if (typeof window.updateUploadProgress === 'function') {
+        try { window.updateUploadProgress(done, total, name); } catch (e) { /* ignore */ }
+    }
+}
+
+async function uploadFileInChunks(file, parent_id, parent_type) {
+    const uploadId = makeUploadId();
+    const total = Math.max(1, Math.ceil(file.size / CHUNK_RAW_SIZE));
+
+    console.log('[uploadFile] 分片上传:', file.name, '大小:', file.size, '分片数:', total);
+
+    for (let i = 0; i < total; i++) {
+        const start = i * CHUNK_RAW_SIZE;
+        const blob = file.slice(start, Math.min(start + CHUNK_RAW_SIZE, file.size));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        try {
+            await apiRequest('files/chunk', 'POST', {
+                uploadId,
+                index: i,
+                base64: bytesToBase64(bytes)
+            });
+        } catch (e) {
+            throw new Error(`第 ${i + 1}/${total} 片上传失败：${e.message}`);
+        }
+        reportUploadProgress(i + 1, total, file.name);
+    }
+
+    const record = await apiRequest('files/assemble', 'POST', {
+        uploadId,
+        name: file.name,
+        size: file.size,
+        mime: file.type,
+        parent_id: parent_id,
+        parent_type: parent_type,
+        total
+    });
+
+    await refreshDataCache();
+    return record;
+}
+
 // ===== API 接口 =====
 const GitHubAPI = {
     // 配置检查
@@ -323,14 +386,15 @@ const GitHubAPI = {
     async uploadFile(file, parent_id, parent_type) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
 
+        // 大文件走分片：绕过 Netlify 6MB 的请求体上限
+        if (file.size > SINGLE_UPLOAD_MAX) {
+            return await uploadFileInChunks(file, parent_id, parent_type);
+        }
+
         // 读取文件为 base64
         const arrayBuffer = await file.arrayBuffer();
         const bytes = new Uint8Array(arrayBuffer);
-        let binary = '';
-        for (let i = 0; i < bytes.byteLength; i++) {
-            binary += String.fromCharCode(bytes[i]);
-        }
-        const base64Content = btoa(binary);
+        const base64Content = bytesToBase64(bytes);
 
         console.log('[uploadFile] 开始上传:', file.name, '大小:', file.size);
         const fileRecord = await uploadFileToBackend(file.name, base64Content, {

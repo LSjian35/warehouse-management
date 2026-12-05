@@ -180,6 +180,171 @@ async function writeDb(data) {
     return await saveDb(data, sha);
 }
 
+// ---------- 文件写入（GitHub contents API 封装） ----------
+
+async function getFileSha(filePath) {
+    try {
+        const res = await gh(`/contents/${encodePath(filePath)}?ref=${BRANCH}`);
+        return (res.data && res.data.sha) || null;
+    } catch (e) {
+        if (e.status === 404) return null;
+        throw e;
+    }
+}
+
+async function putFile(filePath, base64Content, message) {
+    const sha = await getFileSha(filePath);
+    const payload = { message, content: base64Content, branch: BRANCH };
+    if (sha) payload.sha = sha;
+    await gh(`/contents/${encodePath(filePath)}`, 'PUT', payload);
+}
+
+async function readFileBase64(filePath) {
+    const res = await gh(`/contents/${encodePath(filePath)}?ref=${BRANCH}`);
+    if (!res.data || !res.data.content) throw new Error('读取失败: ' + filePath);
+    return res.data.content;
+}
+
+async function deleteFileAt(filePath) {
+    const sha = await getFileSha(filePath);
+    if (!sha) return;
+    await gh(`/contents/${encodePath(filePath)}`, 'DELETE', {
+        message: 'Remove ' + filePath,
+        sha,
+        branch: BRANCH
+    });
+}
+
+// ---------- 大文件分片上传 ----------
+// Netlify Function 入站请求体上限 6MB，超过就 413。
+// 所以大文件由浏览器切成若干片，逐片经由本函数写进仓库的临时目录，
+// 最后再单独调一次 assemble 把分片拼回完整文件。
+
+const CHUNK_ROOT = `${FILES_DIR}/.chunks`;
+
+// 批次编号可能较长，为避免单条请求路径过长，把它从中间劈成两段作为目录
+function chunkDir(uploadId) {
+    const id = safeName(uploadId);
+    if (!id) throw new Error('上传批次编号不合法');
+    const half = Math.ceil(id.length / 2);
+    return { first: id.slice(0, half), rest: id.slice(half), dir: `${CHUNK_ROOT}/${id.slice(0, half)}/${id.slice(half)}` };
+}
+
+function chunkFileName(index) {
+    const idx = parseInt(index);
+    if (!(idx >= 0)) throw new Error('分片序号不合法');
+    return `part-${String(idx).padStart(4, '0')}`;
+}
+
+function chunkFilePath(uploadId, index) {
+    return `${chunkDir(uploadId).dir}/${chunkFileName(index)}`;
+}
+
+function pendingPath(uploadId) {
+    const { first, rest } = chunkDir(uploadId);
+    return `${CHUNK_ROOT}/${first}/${rest}.json`;
+}
+
+async function readPending(uploadId) {
+    try {
+        const res = await gh(`/contents/${encodePath(pendingPath(uploadId))}?ref=${BRANCH}`);
+        if (!res.data || !res.data.content) return [];
+        const parsed = JSON.parse(Buffer.from(res.data.content, 'base64').toString('utf8'));
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        if (e.status === 404) return [];
+        throw e;
+    }
+}
+
+async function writePending(uploadId, list) {
+    await putFile(
+        pendingPath(uploadId),
+        Buffer.from(JSON.stringify(list), 'utf8').toString('base64'),
+        'Update chunk index'
+    );
+}
+
+async function handleChunkUpload(body) {
+    const { uploadId, index, base64 } = body;
+    if (!uploadId) throw new Error('缺少 uploadId');
+    if (!base64) throw new Error('缺少分片内容');
+
+    await putFile(chunkFilePath(uploadId, index), base64, `Upload chunk ${parseInt(index)}`);
+
+    // 记录已收到的分片序号（幂等：重复传同一片不会重复记录）
+    const idx = parseInt(index);
+    const list = await readPending(uploadId);
+    if (!list.includes(idx)) {
+        list.push(idx);
+        list.sort((a, b) => a - b);
+        await writePending(uploadId, list);
+    }
+    return { ok: true, index: idx, received: list.length };
+}
+
+async function handleAssemble(body) {
+    const { uploadId, name, size, mime, parent_id, parent_type } = body;
+    const total = parseInt(body.total);
+    if (!uploadId) throw new Error('缺少 uploadId');
+    if (!(total > 0)) throw new Error('缺少分片数量');
+
+    const clean = safeName(name);
+    if (!clean) throw new Error('文件名不合法');
+    const filePath = `${FILES_DIR}/${clean}`;
+
+    // 校验分片齐全，避免拼出半个文件
+    const pending = await readPending(uploadId);
+    for (let i = 0; i < total; i++) {
+        if (!pending.includes(i)) {
+            const err = new Error(`第 ${i + 1}/${total} 片缺失，请重新上传`);
+            err.status = 400;
+            throw err;
+        }
+    }
+
+    // 并行取回所有分片
+    const parts = await Promise.all(
+        Array.from({ length: total }, (_, i) => readFileBase64(chunkFilePath(uploadId, i)))
+    );
+    const merged = Buffer.concat(
+        parts.map(b64 => Buffer.from(String(b64).replace(/\s/g, ''), 'base64'))
+    );
+
+    // 大小校验：防止分片丢失导致拼出半个文件
+    const expected = parseInt(size) || 0;
+    if (expected && merged.length !== expected) {
+        throw new Error(`分片不完整：合并后 ${merged.length} 字节，原文件 ${expected} 字节`);
+    }
+
+    await putFile(filePath, merged.toString('base64'), `Upload ${clean}`);
+
+    const { data, sha } = await loadDb();
+    const record = {
+        id: data.nextId.file++,
+        name,
+        original_name: name,
+        url: getDownloadUrl(filePath),
+        size: merged.length,
+        type: mime || '',
+        parent_id: parseInt(parent_id),
+        parent_type: parent_type,
+        created_at: new Date().toISOString()
+    };
+    data.files.push(record);
+    await saveDb(data, sha);
+
+    // 清理临时分片与索引；失败不影响上传结果
+    await Promise.all(
+        Array.from({ length: total }, (_, i) =>
+            deleteFileAt(chunkFilePath(uploadId, i)).catch(() => {})
+        )
+    );
+    await deleteFileAt(pendingPath(uploadId)).catch(() => {});
+
+    return record;
+}
+
 // ---------- 业务逻辑 ----------
 
 async function handleCreate(type, body) {
@@ -402,6 +567,20 @@ exports.handler = async (event) => {
             }
             await writeDb({ projects: [], folders: [], files: [], nextId: { project: 1, folder: 1, file: 1 } });
             return json(200, { ok: true, message: '数据库已重置' });
+        }
+
+        // POST /api/files/chunk —— 上传一个分片（大文件专用）
+        if (method === 'POST' && segments[0] === 'files' && segments[1] === 'chunk') {
+            let body = {};
+            try { body = JSON.parse(event.body || '{}'); } catch (e) { return fail(400, '请求体不是合法 JSON'); }
+            return json(200, await handleChunkUpload(body));
+        }
+
+        // POST /api/files/assemble —— 把分片拼成完整文件并入库
+        if (method === 'POST' && segments[0] === 'files' && segments[1] === 'assemble') {
+            let body = {};
+            try { body = JSON.parse(event.body || '{}'); } catch (e) { return fail(400, '请求体不是合法 JSON'); }
+            return json(200, await handleAssemble(body));
         }
 
         // POST /api/(projects|folders|files)

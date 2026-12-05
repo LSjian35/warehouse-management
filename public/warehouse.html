@@ -94,6 +94,36 @@
             color: white;
             background: rgba(255,255,255,0.1);
         }
+        .header-link-btn {
+            color: rgba(255,255,255,0.7);
+            text-decoration: none;
+            font-size: 13px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .header-link-btn:hover {
+            color: white;
+            background: rgba(255,255,255,0.1);
+        }
+        /* 让 [主页][文档版仓库][Github] 三个图标与 [管理员模式] 之间留出距离 */
+        .header-spacer {
+            display: inline-block;
+            width: 24px;
+            flex: 0 0 auto;
+        }
+        @media (max-width: 820px) {
+            .header h1 { font-size: 14px; }
+            .header-link-btn { padding: 6px 8px; font-size: 12px; }
+            .header-spacer { width: 8px; }
+            .header-actions { gap: 4px !important; }
+        }
+        @media (max-width: 560px) {
+            .header { padding: 0 10px; }
+            .header-link-btn { font-size: 0; padding: 6px 6px; }
+            .header-link-btn .btn-text { display: none; }
+        }
         .admin-btn {
             background: rgba(255,255,255,0.1);
             color: rgba(255,255,255,0.85);
@@ -106,6 +136,60 @@
         }
         .admin-btn:hover { background: rgba(255,255,255,0.2); color: white; }
         .admin-btn.logged-in { background: rgba(99,102,241,0.3); border-color: rgba(99,102,241,0.5); color: #a5b4fc; }
+
+        /* 上传进度弹窗 */
+        .progress-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+        .progress-overlay.active { display: flex; }
+        .progress-box {
+            background: var(--bg-panel, #1e1b4b);
+            border: 1px solid var(--border, rgba(99,102,241,0.3));
+            border-radius: 14px;
+            padding: 24px 28px;
+            min-width: 360px;
+            max-width: 90vw;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        .progress-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text, #e5e7eb);
+            margin-bottom: 6px;
+        }
+        .progress-name {
+            font-size: 13px;
+            color: var(--text-secondary, #9ca3af);
+            margin-bottom: 14px;
+            word-break: break-all;
+        }
+        .progress-track {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6366f1, #a78bfa);
+            border-radius: 4px;
+            transition: width 0.25s ease;
+        }
+        .progress-info {
+            font-size: 12px;
+            color: var(--text-secondary, #9ca3af);
+            margin-top: 10px;
+            text-align: right;
+        }
 
         /* Main Layout */
         .container {
@@ -1033,6 +1117,9 @@
         <h1><span class="header-title-icon">📦</span> LSjian35的仓库</h1>
         <div class="header-actions">
             <a class="header-home-btn" href="index.html">🏠 主页</a>
+            <a class="header-link-btn" href="https://qcnqa8xpbbpm.feishu.cn/wiki/space/7715649868823317510" target="_blank" rel="noopener noreferrer" title="进入文档版仓库">📄<span class="btn-text"> 文档版仓库 →</span></a>
+            <a class="header-link-btn" href="https://github.com/LSjian35/warehouse-management" target="_blank" rel="noopener noreferrer" title="在 GitHub 上查看仓库">🐙<span class="btn-text"> Github →</span></a>
+            <span class="header-spacer"></span>
             <button class="admin-btn" id="adminBtn">管理员模式</button>
         </div>
     </div>
@@ -1146,6 +1233,16 @@
     </div>
 
     <div class="toast-container" id="toastContainer"></div>
+
+    <!-- 上传进度弹窗 -->
+    <div class="progress-overlay" id="progressOverlay">
+        <div class="progress-box">
+            <div class="progress-title" id="progressTitle">正在上传…</div>
+            <div class="progress-name" id="progressName"></div>
+            <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+            <div class="progress-info" id="progressInfo">准备中…</div>
+        </div>
+    </div>
 
     <!-- GitHub API 前端封装 -->
     <script src="github-api.js"></script>
@@ -2468,12 +2565,8 @@
                     const parentId = createdFolders[dirPath] || rootFolder.id;
                     console.log('[handleFolderUpload] 上传目录:', dirPath || '(根)', '文件数:', fileList.length, 'parentId:', parentId);
                     for (const file of fileList) {
-                        const formData = new FormData();
-                        formData.append('file', file);
-                        formData.append('parent_id', parentId);
-                        formData.append('parent_type', 'folder');
                         try {
-                            await apiPost('/api/files', formData);
+                            await uploadSingleFile(file, parentId, 'folder');
                             uploadedCount++;
                         } catch (e) {
                             console.error('[handleFolderUpload] 上传异常:', file.name, e.message);
@@ -2517,23 +2610,75 @@
             modalMode = 'file';
         }
 
+        // ==================== 上传进度弹窗 ====================
+        // github-api.js 的分片上传会回调 window.updateUploadProgress(done, total, name)
+        let progressHideTimer = null;
+
+        window.updateUploadProgress = function (done, total, name) {
+            const overlay = document.getElementById('progressOverlay');
+            if (!overlay) return;
+            if (progressHideTimer) { clearTimeout(progressHideTimer); progressHideTimer = null; }
+            overlay.classList.add('active');
+
+            const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+            document.getElementById('progressTitle').textContent =
+                total > 1 ? '正在分片上传…' : '正在上传…';
+            if (name) document.getElementById('progressName').textContent = name;
+            document.getElementById('progressBar').style.width = pct + '%';
+            document.getElementById('progressInfo').textContent = `${done} / ${total} 片 · ${pct}%`;
+        };
+
+        function showUploadStart(name, total) {
+            window.updateUploadProgress(0, total || 1, name);
+        }
+
+        function hideUploadProgress(delay = 400) {
+            const overlay = document.getElementById('progressOverlay');
+            if (!overlay) return;
+            if (progressHideTimer) clearTimeout(progressHideTimer);
+            progressHideTimer = setTimeout(() => {
+                overlay.classList.remove('active');
+                document.getElementById('progressBar').style.width = '0%';
+                progressHideTimer = null;
+            }, delay);
+        }
+
+        // 单文件上传：统一用 GitHubAPI.uploadFile（>3.5MB 自动分片）
+        async function uploadSingleFile(file, parentId, parentType) {
+            const chunked = file.size > 3.5 * 1024 * 1024;
+            if (chunked) {
+                const total = Math.ceil(file.size / (3 * 1024 * 1024));
+                showUploadStart(file.name, total);
+            } else {
+                showUploadStart(file.name, 1);
+            }
+            try {
+                const record = await GitHubAPI.uploadFile(file, parentId, parentType);
+                window.updateUploadProgress(chunked ? Math.ceil(file.size / (3 * 1024 * 1024)) : 1,
+                                            chunked ? Math.ceil(file.size / (3 * 1024 * 1024)) : 1,
+                                            file.name);
+                hideUploadProgress();
+                return record;
+            } catch (err) {
+                hideUploadProgress(0);
+                throw err;
+            }
+        }
+
         async function handleFileSelect(e) {
             const file = e.target.files[0];
             if (!file) return;
             const parentId = currentFolder || currentProject;
             const parentType = currentFolder ? 'folder' : 'project';
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('parent_id', parentId);
-            formData.append('parent_type', parentType);
             try {
-                await apiPost('/api/files', formData);
+                await uploadSingleFile(file, parentId, parentType);
                 closeModal();
                 await loadContents();
                 showToast('文件上传成功', 'success');
             } catch (err) {
-                showToast('上传失败', 'error');
+                showToast('上传失败: ' + err.message, 'error');
             }
+            e.target.value = '';
         }
 
         async function deleteItem(type, id, skipConfirm = false) {
