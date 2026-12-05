@@ -82,30 +82,29 @@
             gap: 8px;
             align-items: center;
         }
-        .header-home-btn {
-            color: rgba(255,255,255,0.7);
-            text-decoration: none;
-            font-size: 13px;
-            padding: 6px 12px;
-            border-radius: 6px;
-            transition: all 0.2s;
-        }
-        .header-home-btn:hover {
-            color: white;
-            background: rgba(255,255,255,0.1);
-        }
+        .header-home-btn,
         .header-link-btn {
-            color: rgba(255,255,255,0.7);
+            display: inline-flex;
+            align-items: center;
+            height: 32px;
+            color: rgba(255,255,255,0.75);
             text-decoration: none;
             font-size: 13px;
-            padding: 6px 12px;
+            line-height: 1;
+            padding: 0 12px;
             border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.08);
             transition: all 0.2s;
             white-space: nowrap;
+            box-sizing: border-box;
+            vertical-align: middle;
         }
+        .header-home-btn:hover,
         .header-link-btn:hover {
             color: white;
-            background: rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.2);
+            border-color: rgba(255,255,255,0.3);
         }
         /* 让 [主页][文档版仓库][Github] 三个图标与 [管理员模式] 之间留出距离 */
         .header-spacer {
@@ -115,23 +114,28 @@
         }
         @media (max-width: 820px) {
             .header h1 { font-size: 14px; }
-            .header-link-btn { padding: 6px 8px; font-size: 12px; }
+            .header-home-btn, .header-link-btn { padding: 0 8px; font-size: 12px; }
             .header-spacer { width: 8px; }
             .header-actions { gap: 4px !important; }
         }
         @media (max-width: 560px) {
             .header { padding: 0 10px; }
-            .header-link-btn { font-size: 0; padding: 6px 6px; }
-            .header-link-btn .btn-text { display: none; }
+            .header-home-btn, .header-link-btn { padding: 0 7px; font-size: 13px; }
+            .header .btn-text { display: none; }
         }
         .admin-btn {
             background: rgba(255,255,255,0.1);
             color: rgba(255,255,255,0.85);
             border: 1px solid rgba(255,255,255,0.15);
-            padding: 6px 14px;
+            padding: 0 14px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
             border-radius: 6px;
             cursor: pointer;
             font-size: 13px;
+            box-sizing: border-box;
+            vertical-align: middle;
             transition: all 0.2s;
         }
         .admin-btn:hover { background: rgba(255,255,255,0.2); color: white; }
@@ -1116,7 +1120,7 @@
     <div class="header">
         <h1><span class="header-title-icon">📦</span> LSjian35的仓库</h1>
         <div class="header-actions">
-            <a class="header-home-btn" href="index.html">🏠 主页</a>
+            <a class="header-home-btn" href="index.html" title="返回主页">🏠<span class="btn-text"> 主页</span></a>
             <a class="header-link-btn" href="https://qcnqa8xpbbpm.feishu.cn/wiki/space/7715649868823317510" target="_blank" rel="noopener noreferrer" title="进入文档版仓库">📄<span class="btn-text"> 文档版仓库 →</span></a>
             <a class="header-link-btn" href="https://github.com/LSjian35/warehouse-management" target="_blank" rel="noopener noreferrer" title="在 GitHub 上查看仓库">🐙<span class="btn-text"> Github →</span></a>
             <span class="header-spacer"></span>
