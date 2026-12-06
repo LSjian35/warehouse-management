@@ -2,14 +2,19 @@
   "projects": [
     {
       "id": 1,
-      "name": "C++ 学习",
+      "name": "C++",
       "created_at": "2026-12-03T11:41:46.371Z"
+    },
+    {
+      "id": 2,
+      "name": "没啥用的",
+      "created_at": "2026-12-06T05:26:04.064Z"
     }
   ],
   "folders": [
     {
       "id": 1,
-      "name": "基础",
+      "name": "html集合",
       "project_id": 1,
       "parent_folder_id": null,
       "created_at": "2026-12-03T11:41:58.110Z"
@@ -29,8 +34,8 @@
     }
   ],
   "nextId": {
-    "project": 2,
+    "project": 3,
     "folder": 2,
-    "file": 2
+    "file": 3
   }
 }
