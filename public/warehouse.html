@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LSjian35的仓库</title>
+    <!-- 内联 emoji 图标，省掉一次 favicon 往返（国内这一跳经常要 1-2 秒） -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%93%A6%3C/text%3E%3C/svg%3E">
+    <!-- 提前把脚本和后续要连的域预热，减少串行等待 -->
+    <link rel="preload" href="github-api.js" as="script">
+    <link rel="dns-prefetch" href="//api.github.com">
+    <link rel="dns-prefetch" href="//raw.githubusercontent.com">
+    <link rel="dns-prefetch" href="//cdn.jsdelivr.net">
+    <link rel="preconnect" href="//api.github.com" crossorigin>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
@@ -188,12 +196,26 @@
             border-radius: 4px;
             transition: width 0.25s ease;
         }
+        /* 长时间没有字节进展时，进度条自身跑一个流光，让人知道没死 */
+        .progress-bar.waiting {
+            width: 100% !important;
+            background-image: linear-gradient(90deg, #6366f1 0%, #a78bfa 25%, #6366f1 50%, #a78bfa 75%, #6366f1 100%);
+            background-size: 200% 100%;
+            animation: progressFlow 1.4s linear infinite;
+            opacity: 0.75;
+        }
+        @keyframes progressFlow {
+            0%   { background-position: 0% 0; }
+            100% { background-position: 200% 0; }
+        }
         .progress-info {
             font-size: 12px;
             color: var(--text-secondary, #9ca3af);
             margin-top: 10px;
             text-align: right;
+            word-break: break-all;
         }
+        .progress-info.waiting { color: #fbbf24; }
 
         /* Main Layout */
         .container {
@@ -2615,52 +2637,92 @@
         }
 
         // ==================== 上传进度弹窗 ====================
-        // github-api.js 的分片上传会回调 window.updateUploadProgress(done, total, name)
+        // github-api.js 会回调 window.updateUploadProgress(已传字节, 总字节, 文件名, 阶段)
         let progressHideTimer = null;
+        let progressStallTimer = null;
+        let progressLastAt = 0;
 
-        window.updateUploadProgress = function (done, total, name) {
+        function fmtBytes(n) {
+            if (!n || n < 1024) return (n || 0) + ' B';
+            if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+            return (n / 1024 / 1024).toFixed(2) + ' MB';
+        }
+
+        window.updateUploadProgress = function (done, total, name, phase) {
             const overlay = document.getElementById('progressOverlay');
             if (!overlay) return;
             if (progressHideTimer) { clearTimeout(progressHideTimer); progressHideTimer = null; }
             overlay.classList.add('active');
 
+            progressLastAt = Date.now();
+
             const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
-            document.getElementById('progressTitle').textContent =
-                total > 1 ? '正在分片上传…' : '正在上传…';
+            const titleEl = document.getElementById('progressTitle');
+            const infoEl = document.getElementById('progressInfo');
+            const barEl = document.getElementById('progressBar');
+
+            if (phase === 'assemble') {
+                titleEl.textContent = '正在服务器合并…';
+                barEl.style.width = '100%';
+                barEl.classList.add('waiting');
+                infoEl.textContent = '分片已全部送达，正在合并成一个文件并写入 GitHub';
+                infoEl.classList.add('waiting');
+            } else if (phase === 'refresh') {
+                titleEl.textContent = '正在刷新列表…';
+                barEl.style.width = '100%';
+                barEl.classList.add('waiting');
+                infoEl.textContent = '马上就好';
+                infoEl.classList.add('waiting');
+            } else {
+                titleEl.textContent = total > 3 * 1024 * 1024 ? '正在分片上传…' : '正在上传…';
+                barEl.style.width = pct + '%';
+                barEl.classList.remove('waiting');
+                infoEl.textContent = `${fmtBytes(done)} / ${fmtBytes(total)} · ${pct}%`;
+                infoEl.classList.remove('waiting');
+            }
+
             if (name) document.getElementById('progressName').textContent = name;
-            document.getElementById('progressBar').style.width = pct + '%';
-            document.getElementById('progressInfo').textContent = `${done} / ${total} 片 · ${pct}%`;
+
+            // 卡住检测：超过 15 秒没有任何进度回调就提示网络慢，并让进度条跑流光
+            if (progressStallTimer) clearTimeout(progressStallTimer);
+            progressStallTimer = setTimeout(() => {
+                const el = document.getElementById('progressInfo');
+                const bar = document.getElementById('progressBar');
+                if (el && overlay.classList.contains('active')) {
+                    el.textContent = `网络较慢，仍在传输…（已等 15 秒，已传 ${fmtBytes(
+                        parseInt(el.dataset.done || '0', 10)
+                    )}）`;
+                    el.classList.add('waiting');
+                    if (bar) bar.classList.add('waiting');
+                }
+            }, 15000);
+            if (infoEl) infoEl.dataset.done = String(done || 0);
         };
 
         function showUploadStart(name, total) {
-            window.updateUploadProgress(0, total || 1, name);
+            window.updateUploadProgress(0, total || 1, name, 'upload');
         }
 
         function hideUploadProgress(delay = 400) {
             const overlay = document.getElementById('progressOverlay');
             if (!overlay) return;
             if (progressHideTimer) clearTimeout(progressHideTimer);
+            if (progressStallTimer) { clearTimeout(progressStallTimer); progressStallTimer = null; }
             progressHideTimer = setTimeout(() => {
                 overlay.classList.remove('active');
                 document.getElementById('progressBar').style.width = '0%';
+                const info = document.getElementById('progressInfo');
+                if (info) info.classList.remove('waiting');
                 progressHideTimer = null;
             }, delay);
         }
 
         // 单文件上传：统一用 GitHubAPI.uploadFile（>3.5MB 自动分片）
         async function uploadSingleFile(file, parentId, parentType) {
-            const chunked = file.size > 3.5 * 1024 * 1024;
-            if (chunked) {
-                const total = Math.ceil(file.size / (3 * 1024 * 1024));
-                showUploadStart(file.name, total);
-            } else {
-                showUploadStart(file.name, 1);
-            }
+            showUploadStart(file.name, file.size);
             try {
                 const record = await GitHubAPI.uploadFile(file, parentId, parentType);
-                window.updateUploadProgress(chunked ? Math.ceil(file.size / (3 * 1024 * 1024)) : 1,
-                                            chunked ? Math.ceil(file.size / (3 * 1024 * 1024)) : 1,
-                                            file.name);
+                window.updateUploadProgress(file.size, file.size, file.name, 'refresh');
                 hideUploadProgress();
                 return record;
             } catch (err) {

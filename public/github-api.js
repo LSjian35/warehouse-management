@@ -191,6 +191,24 @@ async function loadDataFromGitHub(forceRefresh = false) {
         return dataCache;
     }
 
+    // 优先走自己的后端：同源请求 + 服务端代取 GitHub，
+    // 避免浏览器跨境直连 api.github.com（国内经常要好几秒甚至超时）。
+    // forceRefresh 时加时间戳绕过缓存，保证写完立刻能看到最新列表。
+    try {
+        const bust = forceRefresh ? ('?t=' + Date.now()) : '';
+        const resp = await fetch('/api/db' + bust, { cache: forceRefresh ? 'no-store' : 'no-cache' });
+        if (resp.ok) {
+            const d = await resp.json();
+            if (d && Array.isArray(d.projects)) {
+                dataCache = d;
+                dataSha = null;
+                return dataCache;
+            }
+        }
+    } catch (e) {
+        console.warn('后端 /api/db 不可用，回退到直连 GitHub:', e.message);
+    }
+
     try {
         const url = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}/contents/${encodeURIComponent(CONFIG.DB_FILE)}?ref=${CONFIG.BRANCH}`;
         const result = await githubRequest(url);
@@ -229,22 +247,63 @@ async function refreshDataCache() {
 
 // ===== 文件上传（走后端）=====
 // 前端只负责把文件读成 base64，上传和写数据库都由服务器完成
-async function uploadFileToBackend(filename, base64Content, meta) {
-    return await apiRequest('files', 'POST', {
+async function uploadFileToBackend(filename, base64Content, meta, onProgress) {
+    return await apiRequestWithProgress('files', {
         name: filename,
         base64: base64Content,
         size: meta.size,
         mime: meta.mime,
         parent_id: meta.parent_id,
         parent_type: meta.parent_type
-    });
+    }, onProgress);
 }
 
 // ===== 大文件分片上传 =====
 // Netlify Function 的入站请求体上限是 6MB，超了直接 413。
 // 单文件 base64 后约放大 1.33 倍，所以原始文件超过 3.5MB 就必须分片。
 const SINGLE_UPLOAD_MAX = 3.5 * 1024 * 1024;       // 3.5MB 以内一次传完
-const CHUNK_RAW_SIZE = 3 * 1024 * 1024;            // 每片原始 3MB → base64 约 4MB
+const CHUNK_RAW_SIZE = 1 * 1024 * 1024;            // 每片原始 1MB → base64 约 1.33MB，留足余量
+
+// 带真实字节进度的 POST（用 XHR，因为 fetch 没有上传进度事件）
+function apiRequestWithProgress(path, body, onProgress) {
+    return new Promise((resolve, reject) => {
+        const session = getSession();
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/' + path.replace(/^\//, ''), true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        if (session) xhr.setRequestHeader('Authorization', 'Bearer ' + session);
+        xhr.timeout = 180000; // 3 分钟，慢速网络传 1.33MB 也够
+
+        if (onProgress) {
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable) onProgress(e.loaded, e.total);
+            };
+        }
+
+        xhr.onload = () => {
+            let data = null;
+            try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { data = null; }
+
+            if (xhr.status === 401) {
+                clearSession();
+                isAdminMode = false;
+                window.adminModeEnabled = false;
+                localStorage.removeItem('adminMode');
+                reject(new Error((data && data.error) || '登录已过期，请重新登录'));
+                return;
+            }
+            if (xhr.status < 200 || xhr.status >= 300) {
+                reject(new Error((data && data.error) || `请求失败 HTTP ${xhr.status}`));
+                return;
+            }
+            resolve(data);
+        };
+        xhr.onerror = () => reject(new Error('网络中断，上传失败（请检查网络后重试）'));
+        xhr.ontimeout = () => reject(new Error('上传超时（网络太慢），请稍后重试'));
+
+        xhr.send(JSON.stringify(body));
+    });
+}
 
 // 把字节转 base64：分段处理，避免超大数组用 apply 爆栈
 function bytesToBase64(bytes) {
@@ -260,10 +319,10 @@ function makeUploadId() {
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
 
-function reportUploadProgress(done, total, name) {
+function reportUploadProgress(done, total, name, phase) {
     // warehouse.html 里如果定义了进度提示就用，没有就静默
     if (typeof window.updateUploadProgress === 'function') {
-        try { window.updateUploadProgress(done, total, name); } catch (e) { /* ignore */ }
+        try { window.updateUploadProgress(done, total, name, phase); } catch (e) { /* ignore */ }
     }
 }
 
@@ -273,21 +332,32 @@ async function uploadFileInChunks(file, parent_id, parent_type) {
 
     console.log('[uploadFile] 分片上传:', file.name, '大小:', file.size, '分片数:', total);
 
+    // 整体按「原始字节」计量，进度条才是连续线性走的
+    reportUploadProgress(0, file.size, file.name, 'upload');
+
     for (let i = 0; i < total; i++) {
         const start = i * CHUNK_RAW_SIZE;
         const blob = file.slice(start, Math.min(start + CHUNK_RAW_SIZE, file.size));
         const bytes = new Uint8Array(await blob.arrayBuffer());
         try {
-            await apiRequest('files/chunk', 'POST', {
-                uploadId,
-                index: i,
-                base64: bytesToBase64(bytes)
-            });
+            await apiRequestWithProgress(
+                'files/chunk',
+                { uploadId, index: i, base64: bytesToBase64(bytes) },
+                (loaded, xferTotal) => {
+                    // 本片已发字节按比例折算成原始字节，累加到整文件进度上
+                    const ratio = xferTotal > 0 ? (loaded / xferTotal) : 0;
+                    const bytesDone = start + Math.min(blob.size, Math.round(blob.size * ratio));
+                    reportUploadProgress(bytesDone, file.size, file.name, 'upload');
+                }
+            );
         } catch (e) {
             throw new Error(`第 ${i + 1}/${total} 片上传失败：${e.message}`);
         }
-        reportUploadProgress(i + 1, total, file.name);
+        reportUploadProgress(Math.min(file.size, start + blob.size), file.size, file.name, 'upload');
     }
+
+    // 所有分片到位，服务器开始合并 + 写 GitHub
+    reportUploadProgress(file.size, file.size, file.name, 'assemble');
 
     const record = await apiRequest('files/assemble', 'POST', {
         uploadId,
@@ -298,6 +368,8 @@ async function uploadFileInChunks(file, parent_id, parent_type) {
         parent_type: parent_type,
         total
     });
+
+    reportUploadProgress(file.size, file.size, file.name, 'refresh');
 
     await refreshDataCache();
     return record;
@@ -396,12 +468,16 @@ const GitHubAPI = {
         const bytes = new Uint8Array(arrayBuffer);
         const base64Content = bytesToBase64(bytes);
 
+        reportUploadProgress(0, file.size, file.name, 'upload');
         console.log('[uploadFile] 开始上传:', file.name, '大小:', file.size);
         const fileRecord = await uploadFileToBackend(file.name, base64Content, {
             size: file.size,
             mime: file.type,
             parent_id: parent_id,
             parent_type: parent_type
+        }, (loaded, xferTotal) => {
+            const ratio = xferTotal > 0 ? (loaded / xferTotal) : 0;
+            reportUploadProgress(Math.round(file.size * ratio), file.size, file.name, 'upload');
         });
         console.log('[uploadFile] 上传成功, URL:', fileRecord && fileRecord.url);
 

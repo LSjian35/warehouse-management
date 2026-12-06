@@ -541,6 +541,42 @@ exports.handler = async (event) => {
         return fail(500, '服务器未配置 GITHUB_TOKEN 或 ADMIN_PASSWORD');
     }
 
+    // 只读数据库：让浏览器走同源请求，避免国内直连 api.github.com 动辄几秒甚至被墙。
+    // 仓库本身是 public，这里不返回任何密钥，所以不需要登录。
+    // 带上 ETag + 短缓存，重复访问直接 304，几乎零成本。
+    if (method === 'GET' && segments[0] === 'db') {
+        try {
+            const { data } = await loadDb();
+            const payload = JSON.stringify(data);
+            const tag = '"' + crypto.createHash('sha1').update(payload).digest('hex').slice(0, 16) + '"';
+
+            const inm = event.headers['if-none-match'] || event.headers['If-None-Match'];
+            if (inm && inm === tag) {
+                return {
+                    statusCode: 304,
+                    headers: {
+                        'ETag': tag,
+                        'Cache-Control': 'public, max-age=10, must-revalidate'
+                    },
+                    body: ''
+                };
+            }
+
+            return {
+                statusCode: 200,
+                headers: {
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Cache-Control': 'public, max-age=10, must-revalidate',
+                    'ETag': tag,
+                    'Access-Control-Allow-Origin': '*'
+                },
+                body: payload
+            };
+        } catch (e) {
+            return fail(500, '读取数据库失败: ' + e.message);
+        }
+    }
+
     // 登录
     if (method === 'POST' && segments[0] === 'login') {
         let body = {};
