@@ -335,44 +335,54 @@ async function uploadFileInChunks(file, parent_id, parent_type) {
     // 整体按「原始字节」计量，进度条才是连续线性走的
     reportUploadProgress(0, file.size, file.name, 'upload');
 
-    for (let i = 0; i < total; i++) {
-        const start = i * CHUNK_RAW_SIZE;
-        const blob = file.slice(start, Math.min(start + CHUNK_RAW_SIZE, file.size));
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        try {
-            await apiRequestWithProgress(
-                'files/chunk',
-                { uploadId, index: i, base64: bytesToBase64(bytes) },
-                (loaded, xferTotal) => {
-                    // 本片已发字节按比例折算成原始字节，累加到整文件进度上
-                    const ratio = xferTotal > 0 ? (loaded / xferTotal) : 0;
-                    const bytesDone = start + Math.min(blob.size, Math.round(blob.size * ratio));
-                    reportUploadProgress(bytesDone, file.size, file.name, 'upload');
-                }
-            );
-        } catch (e) {
-            throw new Error(`第 ${i + 1}/${total} 片上传失败：${e.message}`);
+    try {
+        for (let i = 0; i < total; i++) {
+            const start = i * CHUNK_RAW_SIZE;
+            const blob = file.slice(start, Math.min(start + CHUNK_RAW_SIZE, file.size));
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            try {
+                await apiRequestWithProgress(
+                    'files/chunk',
+                    { uploadId, index: i, base64: bytesToBase64(bytes) },
+                    (loaded, xferTotal) => {
+                        // 本片已发字节按比例折算成原始字节，累加到整文件进度上
+                        const ratio = xferTotal > 0 ? (loaded / xferTotal) : 0;
+                        const bytesDone = start + Math.min(blob.size, Math.round(blob.size * ratio));
+                        reportUploadProgress(bytesDone, file.size, file.name, 'upload');
+                    }
+                );
+            } catch (e) {
+                throw new Error(`第 ${i + 1}/${total} 片上传失败：${e.message}`);
+            }
+            reportUploadProgress(Math.min(file.size, start + blob.size), file.size, file.name, 'upload');
         }
-        reportUploadProgress(Math.min(file.size, start + blob.size), file.size, file.name, 'upload');
+
+        // 所有分片到位，服务器开始合并 + 写 GitHub
+        reportUploadProgress(file.size, file.size, file.name, 'assemble');
+
+        const record = await apiRequest('files/assemble', 'POST', {
+            uploadId,
+            name: file.name,
+            size: file.size,
+            mime: file.type,
+            parent_id: parent_id,
+            parent_type: parent_type,
+            total
+        });
+
+        reportUploadProgress(file.size, file.size, file.name, 'refresh');
+
+        await refreshDataCache();
+        return record;
+    } catch (e) {
+        // 中途失败（网络断了、某片报错）：把已经传上去的分片清掉，别在仓库里留垃圾
+        try {
+            await apiRequest('files/chunk', 'DELETE', { uploadId, total });
+        } catch (cleanupErr) {
+            console.warn('[uploadFile] 清理临时分片失败（不影响结果）:', cleanupErr.message);
+        }
+        throw e;
     }
-
-    // 所有分片到位，服务器开始合并 + 写 GitHub
-    reportUploadProgress(file.size, file.size, file.name, 'assemble');
-
-    const record = await apiRequest('files/assemble', 'POST', {
-        uploadId,
-        name: file.name,
-        size: file.size,
-        mime: file.type,
-        parent_id: parent_id,
-        parent_type: parent_type,
-        total
-    });
-
-    reportUploadProgress(file.size, file.size, file.name, 'refresh');
-
-    await refreshDataCache();
-    return record;
 }
 
 // ===== API 接口 =====

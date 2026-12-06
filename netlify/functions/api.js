@@ -196,13 +196,29 @@ async function putFile(filePath, base64Content, message) {
     const sha = await getFileSha(filePath);
     const payload = { message, content: base64Content, branch: BRANCH };
     if (sha) payload.sha = sha;
-    await gh(`/contents/${encodePath(filePath)}`, 'PUT', payload);
+    const res = await gh(`/contents/${encodePath(filePath)}`, 'PUT', payload);
+    return (res.data && res.data.content && res.data.content.sha) || null;
 }
 
+// 读文件内容（base64）。
+// 注意：Contents API 只对 **小于 1MB** 的文件内联返回 content；
+// 达到 1MB 时返回 content:"" / encoding:"none"，必须改用 Blob API（上限 100MB）。
+// 分片正好是 1MB，所以之前的实现在这里全军覆没 —— 这就是"读取失败"的来源。
 async function readFileBase64(filePath) {
-    const res = await gh(`/contents/${encodePath(filePath)}?ref=${BRANCH}`);
-    if (!res.data || !res.data.content) throw new Error('读取失败: ' + filePath);
-    return res.data.content;
+    let res;
+    try {
+        res = await gh(`/contents/${encodePath(filePath)}?ref=${BRANCH}`);
+    } catch (e) {
+        throw new Error(`读取失败(${e.status || '?'}): ${filePath}`);
+    }
+    const d = res.data || {};
+    if (d.content && d.encoding !== 'none') return d.content;
+    if (d.sha) {
+        const blob = await gh(`/git/blobs/${d.sha}`);
+        const b = blob.data || {};
+        if (b.content) return b.content;
+    }
+    throw new Error(`读取失败(内容为空): ${filePath}`);
 }
 
 async function deleteFileAt(filePath) {
@@ -257,6 +273,19 @@ async function readPending(uploadId) {
     }
 }
 
+// 兼容旧格式（数字数组）与新格式（{i, sha, size} 对象数组）
+function normalizePending(list) {
+    const out = [];
+    for (const item of list) {
+        if (typeof item === 'number') {
+            if (Number.isInteger(item) && item >= 0) out.push({ i: item });
+        } else if (item && Number.isInteger(item.i) && item.i >= 0) {
+            out.push({ i: item.i, sha: item.sha || null, size: item.size || 0 });
+        }
+    }
+    return out;
+}
+
 async function writePending(uploadId, list) {
     await putFile(
         pendingPath(uploadId),
@@ -270,17 +299,61 @@ async function handleChunkUpload(body) {
     if (!uploadId) throw new Error('缺少 uploadId');
     if (!base64) throw new Error('缺少分片内容');
 
-    await putFile(chunkFilePath(uploadId, index), base64, `Upload chunk ${parseInt(index)}`);
-
-    // 记录已收到的分片序号（幂等：重复传同一片不会重复记录）
     const idx = parseInt(index);
-    const list = await readPending(uploadId);
-    if (!list.includes(idx)) {
-        list.push(idx);
-        list.sort((a, b) => a - b);
-        await writePending(uploadId, list);
+    if (!(idx >= 0)) throw new Error('分片序号不合法');
+
+    const clean = String(base64).replace(/\s/g, '');
+    const chunkBytes = Buffer.from(clean, 'base64').length;
+
+    // putFile 会把新 blob 的 sha 带回来，合并时直接用 Blob API 取，省一次请求
+    const blobSha = await putFile(chunkFilePath(uploadId, idx), clean, `Upload chunk ${idx}`);
+
+    // 记录已收到的分片（幂等：重复传同一片不会重复记录，只更新 sha）
+    const list = normalizePending(await readPending(uploadId));
+    const existing = list.find(x => x.i === idx);
+    if (existing) {
+        existing.sha = blobSha || existing.sha;
+        existing.size = chunkBytes;
+    } else {
+        list.push({ i: idx, sha: blobSha, size: chunkBytes });
     }
+    list.sort((a, b) => a.i - b.i);
+    await writePending(uploadId, list);
     return { ok: true, index: idx, received: list.length };
+}
+
+// 按索引取回一个分片：优先用记录里的 blob sha 直连 Blob API，否则回退到内容接口
+async function readChunk(uploadId, index, entry) {
+    if (entry && entry.sha) {
+        try {
+            const blob = await gh(`/git/blobs/${entry.sha}`);
+            const c = blob.data && blob.data.content;
+            if (c) {
+                const buf = Buffer.from(String(c).replace(/\s/g, ''), 'base64');
+                if (!entry.size || buf.length === entry.size) return buf;
+            }
+        } catch (e) {
+            // Blob API 失败就回退，不要直接死掉
+        }
+    }
+    const b64 = await readFileBase64(chunkFilePath(uploadId, index));
+    return Buffer.from(String(b64).replace(/\s/g, ''), 'base64');
+}
+
+// 放弃一次分片上传：把已传上去的分片和索引都删掉
+async function handleChunkAbort(body) {
+    const { uploadId } = body;
+    if (!uploadId) throw new Error('缺少 uploadId');
+    const total = parseInt(body.total) || 0;
+    const pending = normalizePending(await readPending(uploadId));
+    const maxIndex = Math.max(total, ...pending.map(x => x.i + 1), 0);
+    await Promise.all(
+        Array.from({ length: maxIndex }, (_, i) =>
+            deleteFileAt(chunkFilePath(uploadId, i)).catch(() => {})
+        )
+    );
+    await deleteFileAt(pendingPath(uploadId)).catch(() => {});
+    return { ok: true, removed: maxIndex };
 }
 
 async function handleAssemble(body) {
@@ -294,9 +367,10 @@ async function handleAssemble(body) {
     const filePath = `${FILES_DIR}/${clean}`;
 
     // 校验分片齐全，避免拼出半个文件
-    const pending = await readPending(uploadId);
+    const pending = normalizePending(await readPending(uploadId));
+    const byIndex = new Map(pending.map(x => [x.i, x]));
     for (let i = 0; i < total; i++) {
-        if (!pending.includes(i)) {
+        if (!byIndex.has(i)) {
             const err = new Error(`第 ${i + 1}/${total} 片缺失，请重新上传`);
             err.status = 400;
             throw err;
@@ -305,16 +379,15 @@ async function handleAssemble(body) {
 
     // 并行取回所有分片
     const parts = await Promise.all(
-        Array.from({ length: total }, (_, i) => readFileBase64(chunkFilePath(uploadId, i)))
+        Array.from({ length: total }, (_, i) => readChunk(uploadId, i, byIndex.get(i)))
     );
-    const merged = Buffer.concat(
-        parts.map(b64 => Buffer.from(String(b64).replace(/\s/g, ''), 'base64'))
-    );
+    const merged = Buffer.concat(parts);
 
     // 大小校验：防止分片丢失导致拼出半个文件
     const expected = parseInt(size) || 0;
     if (expected && merged.length !== expected) {
-        throw new Error(`分片不完整：合并后 ${merged.length} 字节，原文件 ${expected} 字节`);
+        const got = parts.map((p, i) => `${i}:${p.length}`).join(' ');
+        throw new Error(`分片不完整：合并后 ${merged.length} 字节，原文件 ${expected} 字节（各片 ${got}）`);
     }
 
     await putFile(filePath, merged.toString('base64'), `Upload ${clean}`);
@@ -610,6 +683,13 @@ exports.handler = async (event) => {
             let body = {};
             try { body = JSON.parse(event.body || '{}'); } catch (e) { return fail(400, '请求体不是合法 JSON'); }
             return json(200, await handleChunkUpload(body));
+        }
+
+        // DELETE /api/files/chunk —— 放弃一次分片上传，清掉已上传的临时分片
+        if (method === 'DELETE' && segments[0] === 'files' && segments[1] === 'chunk') {
+            let body = {};
+            try { body = JSON.parse(event.body || '{}'); } catch (e) { return fail(400, '请求体不是合法 JSON'); }
+            return json(200, await handleChunkAbort(body));
         }
 
         // POST /api/files/assemble —— 把分片拼成完整文件并入库
