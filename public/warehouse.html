@@ -561,6 +561,16 @@
             margin: 4px 0;
         }
         .context-menu-item .ctx-icon { font-size: 16px; width: 20px; text-align: center; }
+        .context-menu-item .ctx-shortcut {
+            margin-left: auto; padding-left: 20px;
+            font-size: 11px; color: var(--text-light);
+        }
+        .address-bar .address-input {
+            flex: 1; min-width: 0; height: 100%;
+            border: none; outline: none; background: transparent;
+            color: var(--text-primary); font-size: 13px;
+            font-family: inherit; padding: 0 8px;
+        }
 
         /* ===== 框选 & 拖动 ===== */
         .selection-box {
@@ -1184,7 +1194,7 @@
                     <button class="nav-btn" id="btnForward" onclick="navForward()" title="前进">▶</button>
                     <button class="nav-btn" onclick="navUp()" title="向上一级">⬆</button>
                 </div>
-                <div class="address-bar" id="addressBar">
+                <div class="address-bar" id="addressBar" ondblclick="beginAddressEdit()" title="双击可直接输入路径">
                     <span class="path-icon">📦</span>
                 </div>
                 <div class="admin-actions" id="adminActions">
@@ -1196,6 +1206,7 @@
                 </div>
                 <input type="text" class="search-box" id="searchBox" placeholder="搜索..." oninput="handleSearch()">
                 <div class="view-toggle" id="viewToggle">
+                    <button class="view-btn" onclick="refreshView()" title="刷新 (F5)">⟳</button>
                     <button class="view-btn" data-view="details" onclick="setView('details')" title="详细信息">☰</button>
                     <button class="view-btn" data-view="list" onclick="setView('list')" title="列表">▦</button>
                     <button class="view-btn" data-view="icons" onclick="setView('icons')" title="大图标">▪</button>
@@ -1229,15 +1240,22 @@
         <div class="context-menu-item" data-action="open"><span class="ctx-icon">📂</span>打开</div>
         <div class="context-menu-item" data-action="download"><span class="ctx-icon">⬇</span>下载</div>
         <div class="context-menu-separator"></div>
-        <div class="context-menu-item" data-action="rename"><span class="ctx-icon">✏️</span>重命名</div>
-        <div class="context-menu-item" data-action="copyUrl"><span class="ctx-icon">📋</span>复制地址</div>
+        <div class="context-menu-item" data-action="copy"><span class="ctx-icon">📄</span>复制<span class="ctx-shortcut">Ctrl+C</span></div>
+        <div class="context-menu-item" data-action="cut"><span class="ctx-icon">✂️</span>剪切<span class="ctx-shortcut">Ctrl+X</span></div>
+        <div class="context-menu-item" data-action="paste"><span class="ctx-icon">📋</span>粘贴<span class="ctx-shortcut">Ctrl+V</span></div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" data-action="rename"><span class="ctx-icon">✏️</span>重命名<span class="ctx-shortcut">F2</span></div>
+        <div class="context-menu-item" data-action="copyUrl"><span class="ctx-icon">🔗</span>复制地址</div>
         <div class="context-menu-item" data-action="properties"><span class="ctx-icon">ℹ️</span>属性</div>
         <div class="context-menu-separator"></div>
         <div class="context-menu-item" data-action="addFile"><span class="ctx-icon">📄</span>添加文件</div>
         <div class="context-menu-item" data-action="addFolder"><span class="ctx-icon">📁</span>添加文件夹</div>
         <div class="context-menu-item" data-action="addProject"><span class="ctx-icon">📦</span>添加项目</div>
         <div class="context-menu-separator"></div>
-        <div class="context-menu-item delete" data-action="delete"><span class="ctx-icon">🗑</span>删除</div>
+        <div class="context-menu-item" data-action="selectAll"><span class="ctx-icon">▣</span>全选<span class="ctx-shortcut">Ctrl+A</span></div>
+        <div class="context-menu-item" data-action="refresh"><span class="ctx-icon">⟳</span>刷新<span class="ctx-shortcut">F5</span></div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item delete" data-action="delete"><span class="ctx-icon">🗑</span>删除<span class="ctx-shortcut">Del</span></div>
     </div>
 
     <!-- Modal -->
@@ -1367,14 +1385,39 @@
 
             document.getElementById('modalFile').addEventListener('change', handleFileSelect);
 
-            // Keyboard shortcuts
+            // Keyboard shortcuts —— 尽量对齐 Windows 资源管理器
             document.addEventListener('keydown', (e) => {
-                if (e.target.tagName === 'INPUT') return;
-                if (e.key === 'Delete' || e.key === 'Backspace') {
+                const tag = (e.target.tagName || '').toUpperCase();
+                const typing = tag === 'INPUT' || tag === 'TEXTAREA' || e.target.isContentEditable;
+                const ctrl = e.ctrlKey || e.metaKey;
+
+                if (typing) {
+                    if (e.key === 'Escape') { closeModal(); }
+                    return;
+                }
+
+                if (ctrl && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); selectAllItems(); return; }
+                if (ctrl && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); clipboardCopy('copy'); return; }
+                if (ctrl && (e.key === 'x' || e.key === 'X')) { e.preventDefault(); clipboardCopy('cut'); return; }
+                if (ctrl && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); clipboardPaste(); return; }
+                if (e.key === 'F5') { e.preventDefault(); refreshView(); return; }
+                if (e.key === 'F2') {
+                    e.preventDefault();
+                    if (selectedItems.length === 1) renameItem(selectedItems[0].type, selectedItems[0].id);
+                    return;
+                }
+                if (e.key === 'Delete') {
                     if (selectedItems.length > 0 && hasWriteAccess()) deleteSelected();
+                    return;
+                }
+                if (e.key === 'Backspace') {
+                    e.preventDefault();
+                    navUp();
+                    return;
                 }
                 if (e.key === 'Enter') {
                     if (selectedItems.length === 1) openItem(selectedItems[0]);
+                    return;
                 }
                 if (e.key === 'Escape') {
                     closeModal();
@@ -1525,6 +1568,9 @@
                     }
                 } else if (url === '/api/admin/login') {
                     result = await GitHubAPI.login(data.password);
+                } else if (/^\/api\/(files|folders)\/\d+\/copy$/.test(url)) {
+                    const m = url.match(/^\/api\/(files|folders)\/(\d+)\/copy$/);
+                    result = await GitHubAPI.copyItem(m[1], m[2], data);
                 } else {
                     throw new Error('未知API: ' + url);
                 }
@@ -1866,6 +1912,7 @@
                             id: f.id, type: 'file', name: f.name,
                             date: f.created_at || '-', itemType: f.type || '文件',
                             size: f.size ? formatSize(f.size) : '-', rawType: f.type,
+                            rawSize: f.size || 0,
                             url: f.url || ''
                         });
                     });
@@ -1889,6 +1936,7 @@
                             id: f.id, type: 'file', name: f.name,
                             date: f.created_at || '-', itemType: f.type || '文件',
                             size: f.size ? formatSize(f.size) : '-', rawType: f.type,
+                            rawSize: f.size || 0,
                             url: f.url || ''
                         });
                     });
@@ -2151,6 +2199,180 @@
             renderItems();
         }
 
+        function selectAllItems() {
+            selectedItems = currentItems.map(it => ({ id: it.id, type: it.type }));
+            renderItems();
+            updateStatusBar();
+            if (selectedItems.length) showToast(`已选择 ${selectedItems.length} 项`, 'info');
+        }
+
+        async function refreshView() {
+            try {
+                await loadProjects();
+                if (currentProject) {
+                    refreshFolderTree(currentProject, currentFolder);
+                    await loadContents();
+                }
+                showToast('已刷新', 'success');
+            } catch (e) {
+                showToast('刷新失败: ' + e.message, 'error');
+            }
+        }
+
+        // ==================== 剪贴板（复制 / 剪切 / 粘贴） ====================
+        let fileClipboard = null; // { mode: 'copy' | 'cut', items: [{id, type}] }
+
+        function clipboardCopy(mode) {
+            if (selectedItems.length === 0) {
+                showToast(`请先选择要${mode === 'cut' ? '剪切' : '复制'}的项目`, 'warning');
+                return;
+            }
+            if (!hasWriteAccess()) {
+                showToast('需要先进入管理员模式', 'warning');
+                return;
+            }
+            fileClipboard = { mode, items: selectedItems.map(s => ({ id: s.id, type: s.type })) };
+            showToast(`${mode === 'cut' ? '已剪切' : '已复制'} ${fileClipboard.items.length} 项，可在目标位置 Ctrl+V 粘贴`, 'success');
+        }
+
+        // 复制的副本改名，避免同目录下重名分不清
+        function copyNameOf(item) {
+            const name = item && item.name;
+            if (!name) return undefined;
+            const dot = name.lastIndexOf('.');
+            if (dot > 0) return name.slice(0, dot) + ' - 副本' + name.slice(dot);
+            return name + ' - 副本';
+        }
+
+        async function clipboardPaste() {
+            if (!fileClipboard || fileClipboard.items.length === 0) {
+                showToast('剪贴板是空的', 'info');
+                return;
+            }
+            if (!hasWriteAccess()) { showToast('需要先进入管理员模式', 'warning'); return; }
+            if (!currentProject) { showToast('请先打开一个项目再粘贴', 'info'); return; }
+
+            const targetId = currentFolder || currentProject;
+            const targetType = currentFolder ? 'folder' : 'project';
+            const clip = fileClipboard;
+            let ok = 0, fail = 0;
+            const errors = [];
+
+            for (const it of clip.items) {
+                try {
+                    if (clip.mode === 'copy') {
+                        if (it.type === 'file') {
+                            await apiPost(`/api/files/${it.id}/copy`, {
+                                parent_id: targetId, parent_type: targetType, name: copyNameOf(it)
+                            });
+                        } else if (it.type === 'folder') {
+                            await apiPost(`/api/folders/${it.id}/copy`, {
+                                parent_folder_id: currentFolder || null,
+                                project_id: currentProject,
+                                name: copyNameOf(it)
+                            });
+                        }
+                    } else {
+                        if (it.type === 'file') {
+                            await apiPatch(`/api/files/${it.id}`, { parent_id: targetId, parent_type: targetType });
+                        } else if (it.type === 'folder') {
+                            if (it.id === currentFolder) throw new Error('不能粘贴到自身');
+                            await apiPatch(`/api/folders/${it.id}`, {
+                                parent_folder_id: currentFolder || null,
+                                project_id: currentProject
+                            });
+                        }
+                    }
+                    ok++;
+                } catch (err) {
+                    fail++;
+                    errors.push(err.message);
+                }
+            }
+
+            if (clip.mode === 'cut') fileClipboard = null;
+            selectedItems = [];
+            refreshFolderTree(currentProject, currentFolder);
+            await loadContents();
+
+            if (fail === 0) {
+                showToast(`${clip.mode === 'copy' ? '粘贴' : '移动'}成功 ${ok} 项`, 'success');
+            } else {
+                showToast(`${clip.mode === 'copy' ? '粘贴' : '移动'}完成：成功 ${ok} 项，失败 ${fail} 项（${errors[0] || ''}）`, 'warning');
+            }
+        }
+
+        // ==================== 地址栏可直接输入路径 ====================
+        function beginAddressEdit() {
+            if (!currentProject) return;
+            const bar = document.getElementById('addressBar');
+            const project = allProjects.find(p => p.id === currentProject);
+            const segs = [];
+            if (project) segs.push(project.name);
+            if (currentFolder) segs.push(getFolderName(currentProject, currentFolder));
+
+            bar.innerHTML = '<input id="addressInput" class="address-input" spellcheck="false" autocomplete="off">';
+            const input = document.getElementById('addressInput');
+            input.value = segs.join('/');
+            input.focus();
+            input.select();
+
+            let done = false;
+            const finish = () => { done = true; };
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    finish();
+                    gotoPath(input.value);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    finish();
+                    updateAddressBar();
+                }
+            });
+            input.addEventListener('blur', () => {
+                setTimeout(() => { if (!done) updateAddressBar(); }, 120);
+            });
+        }
+
+        async function gotoPath(text) {
+            const parts = String(text || '').split('/').map(s => s.trim()).filter(Boolean);
+            if (parts.length === 0) { updateAddressBar(); return; }
+
+            const project = allProjects.find(p => p.name === parts[0]);
+            if (!project) {
+                showToast('找不到项目「' + parts[0] + '」', 'error');
+                updateAddressBar();
+                return;
+            }
+
+            let targetFolder = null;
+            if (parts.length > 1) {
+                let all = [];
+                try {
+                    all = await apiGet(`/api/projects/${project.id}/folders`) || [];
+                } catch (e) {
+                    all = [];
+                }
+                let parent = null;
+                for (let i = 1; i < parts.length; i++) {
+                    const found = all.find(f =>
+                        f.name === parts[i] && ((f.parent_folder_id || null) === parent)
+                    );
+                    if (!found) {
+                        showToast('路径不存在：' + parts.slice(1, i + 1).join('/'), 'error');
+                        updateAddressBar();
+                        return;
+                    }
+                    parent = found.id;
+                    targetFolder = found.id;
+                }
+            }
+
+            await navigateTo(project.id, targetFolder);
+        }
+
         function rectsIntersect(r1, r2) {
             return !(r2.left > r1.right || r2.right < r1.left || r2.top > r1.bottom || r2.bottom < r1.top);
         }
@@ -2337,7 +2559,14 @@
                 document.getElementById('statusLeft').textContent = `${total} 个项目`;
             }
             if (selected > 0) {
-                document.getElementById('statusRight').textContent = `已选择 ${selected} 个`;
+                let bytes = 0;
+                selectedItems.forEach(s => {
+                    const it = currentItems.find(x => x.id === s.id && x.type === s.type);
+                    if (it && it.rawSize) bytes += it.rawSize;
+                });
+                document.getElementById('statusRight').textContent = bytes > 0
+                    ? `已选择 ${selected} 个 (${formatSize(bytes)})`
+                    : `已选择 ${selected} 个`;
             } else {
                 document.getElementById('statusRight').textContent = '';
             }
@@ -2363,40 +2592,44 @@
             items.forEach(item => {
                 const action = item.dataset.action;
                 let show = true;
+                const admin = hasWriteAccess();
 
-                // 非管理员隐藏所有管理操作
-                if (!hasWriteAccess()) {
-                    if (['addFile','addFolder','addProject','delete','rename'].includes(action)) {
-                        show = false;
-                    }
+                // 需要管理员权限的项
+                if (!admin && ['addFile', 'addFolder', 'addProject', 'delete', 'rename', 'copy', 'cut', 'paste'].includes(action)) {
+                    show = false;
                 }
+
+                // 剪贴板相关
+                if (action === 'paste' && (!fileClipboard || fileClipboard.items.length === 0)) show = false;
+                if (['copy', 'cut'].includes(action) && type === 'background') show = false;
+                if (action === 'copyUrl' && type !== 'file') show = false;
 
                 // 根据右键目标类型控制菜单项（参考 Windows 资源管理器行为）
                 if (type === 'file') {
                     // 右键文件：只能打开/下载/删除/重命名/属性，不能添加
-                    if (['addFile','addFolder','addProject'].includes(action)) show = false;
+                    if (['addFile', 'addFolder', 'addProject'].includes(action)) show = false;
                     if (action === 'open') {
                         item.querySelector('.ctx-icon').textContent = '▶';
                         item.childNodes[1].textContent = '打开';
                     }
                     if (action === 'download') show = true;
                 } else if (type === 'folder') {
-                    // 右键文件夹：可以添加文件/子文件夹，不能添加项目/下载/复制地址
-                    if (['addProject','download','copyUrl'].includes(action)) show = false;
+                    // 右键文件夹：可以打开/重命名/删除/属性，可添加文件/子文件夹
+                    if (['addProject', 'download'].includes(action)) show = false;
                     if (action === 'open') {
                         item.querySelector('.ctx-icon').textContent = '📂';
                         item.childNodes[1].textContent = '打开';
                     }
                 } else if (type === 'project') {
-                    // 右键项目：可以添加文件/文件夹/项目，不能下载/复制地址
-                    if (['download','copyUrl'].includes(action)) show = false;
+                    // 右键项目：可以打开/添加文件/文件夹/重命名/删除/属性
+                    if (action === 'download') show = false;
                     if (action === 'open') {
                         item.querySelector('.ctx-icon').textContent = '📂';
                         item.childNodes[1].textContent = '打开';
                     }
                 } else if (type === 'background') {
-                    // 右键空白区域：只能添加，不能打开/下载/删除/重命名/复制地址/属性
-                    if (['open','download','delete','rename','copyUrl','properties'].includes(action)) show = false;
+                    // 右键空白区域：只能添加/全选/刷新，不能打开/下载/删除/重命名/复制地址/属性/复制/剪切
+                    if (['open', 'download', 'delete', 'rename', 'copyUrl', 'properties', 'copy', 'cut'].includes(action)) show = false;
                     // 在项目内部（包括项目根目录和文件夹内）不能添加项目
                     if (action === 'addProject' && currentProject) show = false;
                 }
@@ -2425,6 +2658,16 @@
             } else if (action === 'delete') {
                 if (selectedItems.length > 0) deleteSelected();
                 else if (contextTarget) deleteItem(contextTarget.type, contextTarget.id);
+            } else if (action === 'copy') {
+                clipboardCopy('copy');
+            } else if (action === 'cut') {
+                clipboardCopy('cut');
+            } else if (action === 'paste') {
+                clipboardPaste();
+            } else if (action === 'selectAll') {
+                selectAllItems();
+            } else if (action === 'refresh') {
+                refreshView();
             }
         }
 

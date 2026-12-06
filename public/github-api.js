@@ -509,6 +509,16 @@ const GitHubAPI = {
         return result;
     },
 
+    // 复制文件/文件夹：只复制数据库记录，实体文件与原件共用同一个 GitHub blob，
+    // 所以复制很大的文件也是秒完成，而且不会额外占用仓库空间。
+    async copyItem(kind, id, body) {
+        if (!hasWriteAccess()) throw new Error('需要管理员权限');
+        const seg = kind === 'folders' ? 'folders' : 'files';
+        const result = await apiRequest(seg + '/' + id + '/copy', 'POST', body || {});
+        await refreshDataCache();
+        return result;
+    },
+
     // 管理员登录：只提交密码，由后端校验。
     // 密码本身不会以明文留在浏览器里，后端只会返回一个 12 小时有效的会话令牌。
     async login(password) {

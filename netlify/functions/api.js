@@ -580,6 +580,95 @@ async function handleDelete(type, id) {
     throw new Error('未知的删除类型: ' + type);
 }
 
+// 复制：只复制数据库记录，实体文件与原件共用同一个 blob，
+// 所以复制一个几十 MB 的文件也是瞬间完成、不额外占仓库空间。
+// 复制时给副本起名：xxx.html -> xxx - 副本.html
+function copyName(name) {
+    const s = String(name || '未命名');
+    const dot = s.lastIndexOf('.');
+    if (dot > 0) return s.slice(0, dot) + ' - 副本' + s.slice(dot);
+    return s + ' - 副本';
+}
+
+async function handleCopy(type, id, body) {
+    const { data, sha } = await loadDb();
+    const nid = parseInt(id);
+
+    if (type === 'file') {
+        const src = data.files.find(f => f.id === nid);
+        if (!src) { const e = new Error('文件不存在'); e.status = 404; throw e; }
+        const newName = body.name || copyName(src.name);
+        const record = Object.assign({}, src, {
+            id: data.nextId.file++,
+            name: newName,
+            original_name: newName,
+            parent_id: body.parent_id !== undefined ? parseInt(body.parent_id) : src.parent_id,
+            parent_type: body.parent_type || src.parent_type,
+            created_at: new Date().toISOString()
+        });
+        data.files.push(record);
+        await saveDb(data, sha);
+        return record;
+    }
+
+    if (type === 'folder') {
+        const src = data.folders.find(f => f.id === nid);
+        if (!src) { const e = new Error('文件夹不存在'); e.status = 404; throw e; }
+
+        const targetParent = body.parent_folder_id !== undefined
+            ? (body.parent_folder_id ? parseInt(body.parent_folder_id) : null)
+            : src.parent_folder_id;
+        const targetProject = body.project_id !== undefined ? parseInt(body.project_id) : src.project_id;
+
+        // 先做快照，避免边遍历边往同一个数组里 push
+        const foldersSnap = data.folders.slice();
+        const filesSnap = data.files.slice();
+        const idMap = new Map();
+        const created = [];
+
+        const cloneFolder = (folder, parentFolderId, name) => {
+            const nf = {
+                id: data.nextId.folder++,
+                name,
+                project_id: targetProject,
+                parent_folder_id: parentFolderId,
+                created_at: new Date().toISOString()
+            };
+            data.folders.push(nf);
+            created.push(nf);
+            idMap.set(folder.id, nf.id);
+            return nf;
+        };
+
+        const rootNew = cloneFolder(src, targetParent, body.name || copyName(src.name));
+
+        const walk = (oldId) => {
+            for (const child of foldersSnap.filter(f => f.parent_folder_id === oldId)) {
+                if (idMap.has(child.id)) continue;
+                cloneFolder(child, idMap.get(oldId), copyName(child.name));
+                walk(child.id);
+            }
+        };
+        walk(src.id);
+
+        // 复制挂在这些文件夹下的文件记录（共用 blob）
+        for (const f of filesSnap) {
+            if (f.parent_type !== 'folder' || !idMap.has(f.parent_id)) continue;
+            data.files.push(Object.assign({}, f, {
+                id: data.nextId.file++,
+                parent_id: idMap.get(f.parent_id),
+                parent_type: 'folder',
+                created_at: new Date().toISOString()
+            }));
+        }
+
+        await saveDb(data, sha);
+        return { folder: rootNew, folders: created.length };
+    }
+
+    throw new Error('未知的复制类型: ' + type);
+}
+
 // ---------- 入口 ----------
 
 exports.handler = async (event) => {
@@ -697,6 +786,14 @@ exports.handler = async (event) => {
             let body = {};
             try { body = JSON.parse(event.body || '{}'); } catch (e) { return fail(400, '请求体不是合法 JSON'); }
             return json(200, await handleAssemble(body));
+        }
+
+        // POST /api/(files|folders)/:id/copy —— 复制到指定位置（必须放在创建路由之前，否则 /api/files/1/copy 会被当成创建文件）
+        if (method === 'POST' && segments.length === 3 && segments[2] === 'copy') {
+            const type = segments[0].replace(/s$/, '');
+            let body = {};
+            try { body = JSON.parse(event.body || '{}'); } catch (e) { return fail(400, '请求体不是合法 JSON'); }
+            return json(200, await handleCopy(type, segments[1], body));
         }
 
         // POST /api/(projects|folders|files)
