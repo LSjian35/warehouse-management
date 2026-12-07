@@ -18,6 +18,13 @@
       "project_id": 1,
       "parent_folder_id": null,
       "created_at": "2026-12-03T11:41:58.110Z"
+    },
+    {
+      "id": 2,
+      "name": "Minecraft",
+      "project_id": 3,
+      "parent_folder_id": null,
+      "created_at": "2026-12-07T13:39:35.864Z"
     }
   ],
   "files": [
@@ -31,11 +38,264 @@
       "parent_id": 1,
       "parent_type": "folder",
       "created_at": "2026-12-03T11:42:17.390Z"
+    },
+    {
+      "id": 4,
+      "name": "1.21.1-Fabric生存端.zip.001",
+      "original_name": "1.21.1-Fabric生存端.zip.001",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.001",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 5,
+      "name": "1.21.1-Fabric生存端.zip.002",
+      "original_name": "1.21.1-Fabric生存端.zip.002",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.002",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 6,
+      "name": "1.21.1-Fabric生存端.zip.003",
+      "original_name": "1.21.1-Fabric生存端.zip.003",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.003",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 7,
+      "name": "1.21.1-Fabric生存端.zip.004",
+      "original_name": "1.21.1-Fabric生存端.zip.004",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.004",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 8,
+      "name": "1.21.1-Fabric生存端.zip.005",
+      "original_name": "1.21.1-Fabric生存端.zip.005",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.005",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 9,
+      "name": "1.21.1-Fabric生存端.zip.006",
+      "original_name": "1.21.1-Fabric生存端.zip.006",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.006",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 10,
+      "name": "1.21.1-Fabric生存端.zip.007",
+      "original_name": "1.21.1-Fabric生存端.zip.007",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.007",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 11,
+      "name": "1.21.1-Fabric生存端.zip.008",
+      "original_name": "1.21.1-Fabric生存端.zip.008",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.008",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 12,
+      "name": "1.21.1-Fabric生存端.zip.009",
+      "original_name": "1.21.1-Fabric生存端.zip.009",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.009",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 13,
+      "name": "1.21.1-Fabric生存端.zip.010",
+      "original_name": "1.21.1-Fabric生存端.zip.010",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.1-Fabric%E7%94%9F%E5%AD%98%E7%AB%AF.zip.010",
+      "size": 366757,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 14,
+      "name": "1.21.11-Fabric服务器端.zip.001",
+      "original_name": "1.21.11-Fabric服务器端.zip.001",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.11-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.001",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 15,
+      "name": "1.21.11-Fabric服务器端.zip.002",
+      "original_name": "1.21.11-Fabric服务器端.zip.002",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.11-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.002",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 16,
+      "name": "1.21.11-Fabric服务器端.zip.003",
+      "original_name": "1.21.11-Fabric服务器端.zip.003",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.11-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.003",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 17,
+      "name": "1.21.11-Fabric服务器端.zip.004",
+      "original_name": "1.21.11-Fabric服务器端.zip.004",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.11-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.004",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 18,
+      "name": "1.21.11-Fabric服务器端.zip.005",
+      "original_name": "1.21.11-Fabric服务器端.zip.005",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/1.21.11-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.005",
+      "size": 2750413,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 19,
+      "name": "26.3-Fabric服务器端.zip.001",
+      "original_name": "26.3-Fabric服务器端.zip.001",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/26.3-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.001",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 20,
+      "name": "26.3-Fabric服务器端.zip.002",
+      "original_name": "26.3-Fabric服务器端.zip.002",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/26.3-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.002",
+      "size": 99614720,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 21,
+      "name": "26.3-Fabric服务器端.zip.003",
+      "original_name": "26.3-Fabric服务器端.zip.003",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/26.3-Fabric%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AB%AF.zip.003",
+      "size": 59870341,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 22,
+      "name": "minecraft-versions.zip",
+      "original_name": "minecraft-versions.zip",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/minecraft-versions.zip",
+      "size": 84946135,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 23,
+      "name": "启动器PCL与皮肤.zip",
+      "original_name": "启动器PCL与皮肤.zip",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/%E5%90%AF%E5%8A%A8%E5%99%A8PCL%E4%B8%8E%E7%9A%AE%E8%82%A4.zip",
+      "size": 2345145,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 24,
+      "name": "外挂.zip",
+      "original_name": "外挂.zip",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/%E5%A4%96%E6%8C%82.zip",
+      "size": 35044634,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 25,
+      "name": "轨道打击炮.zip",
+      "original_name": "轨道打击炮.zip",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/%E8%BD%A8%E9%81%93%E6%89%93%E5%87%BB%E7%82%AE.zip",
+      "size": 59046,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
+    },
+    {
+      "id": 26,
+      "name": "Minecraft-还原说明.txt",
+      "original_name": "Minecraft-还原说明.txt",
+      "url": "https://raw.githubusercontent.com/LSjian35/warehouse-management/main/files/minecraft/Minecraft-%E8%BF%98%E5%8E%9F%E8%AF%B4%E6%98%8E.txt",
+      "size": 1692,
+      "type": "application/octet-stream",
+      "parent_id": 2,
+      "parent_type": "folder",
+      "created_at": "2026-12-07T13:39:35.867Z"
     }
   ],
   "nextId": {
     "project": 4,
-    "folder": 2,
-    "file": 4
+    "folder": 3,
+    "file": 27
   }
 }

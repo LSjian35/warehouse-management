@@ -1,0 +1,25 @@
+﻿Minecraft 整合包备份（分卷压缩）
+================================
+
+本文件夹里的 .zip.001 / .zip.002 ... 是同一个压缩包被切开的分卷，
+必须合并回 .zip 才能解压。
+
+一、合并分卷（Windows 自带命令，不需要装软件）
+   把同一组的分卷放在同一个文件夹，在该文件夹按住 Shift 右键 -> "在此处打开 PowerShell 窗口"，执行：
+   cmd /c copy /b "1.21.1-Fabric生存端.zip.001"+"1.21.1-Fabric生存端.zip.002"+ ... +"1.21.1-Fabric生存端.zip.010" "1.21.1-Fabric生存端.zip"
+   （把 .002 之后的编号都加上；卷数见文件名后缀，最大编号就是最后一卷）
+   也可以用 7-Zip / Bandizip 直接右键第一卷解压，它们会自动识别分卷。
+
+二、各自解压到哪里
+   1.21.1-Fabric生存端.zip        -> 解压到  Acessories\version\1.21.1-Fabric 生存端\
+   1.21.11-Fabric服务器端.zip      -> 解压到  Acessories\version\1.21.11-Fabric 服务器端\
+   26.3-Fabric服务器端.zip         -> 解压到  Acessories\version\26.3-Fabric 服务器端\
+   外挂.zip / 轨道打击炮.zip        -> 解压到  Acessories\ 下对应目录
+   minecraft-versions.zip         -> 解压到  .minecraft\versions\
+   启动器PCL与皮肤.zip             -> 解压到  H:\Game\下载\Minecraft\  （含 PCL、PCL Linking、skin 三个目录）
+
+   说明：没被备份的是 .minecraft\assets、.minecraft\libraries、Acessories\Archive，
+   前两个启动器会自动重新下载，Archive 是旧版本备份。这三项共约 8.1GB。
+
+三、完整性
+   每个分卷都可用 7-Zip 的 "测试" 功能校验；合并后的 .zip 文件大小应为各分卷之和。
