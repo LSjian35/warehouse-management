@@ -344,7 +344,26 @@ async function uploadFileViaGateway(file, parent_id, parent_type, ms) {
             reportUploadProgress(Math.min(file.size, start + blob.size), file.size, file.name, 'upload');
         }
 
-        // 分片已经由创空间合并并提交进仓库，这里只让后端落一条数据库记录
+        // 创空间只把分片存到临时目录，必须显式调 /finalize 才会合并并提交进仓库。
+        // 少这一步文件永远不会出现在仓库里，但数据库会照常记账，形成幽灵记录。
+        reportUploadProgress(file.size, file.size, file.name, 'finalize');
+        const fin = await fetch(gateway + '/finalize?ticket=' + encodeURIComponent(ms.ticket), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                uploadId: uploadId,
+                destPath: 'files/' + file.name,
+                total: total,
+                size: file.size,
+                message: 'Upload ' + file.name
+            })
+        });
+        if (!fin.ok) {
+            const detail = await fin.text().catch(() => '');
+            throw new Error('提交到魔搭失败：' + (detail || ('HTTP ' + fin.status)));
+        }
+
+        // 文件已入库，这里只让后端落一条数据库记录
         reportUploadProgress(file.size, file.size, file.name, 'assemble');
         const record = await apiRequest('files/assemble', 'POST', {
             path: 'files/' + file.name,
