@@ -17,3 +17,9 @@ serverless-db.json
 
 # 本地打包暂存目录
 _mc_stage/
+
+# Python 虚拟环境
+venv/
+
+# Netlify 本地状态
+.netlify/
