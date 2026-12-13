@@ -55,11 +55,23 @@
       "parent_id": null,
       "parent_type": "project",
       "created_at": "2026-12-13T12:20:30.541Z"
+    },
+    {
+      "id": 32,
+      "name": "gui dao pao.txt",
+      "original_name": "gui dao pao.txt",
+      "path": "files/gui dao pao.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/gui%20dao%20pao.txt",
+      "size": 1566,
+      "type": "text/plain",
+      "parent_id": 3,
+      "parent_type": "project",
+      "created_at": "2026-12-13T12:21:29.757Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 3,
-    "file": 32
+    "file": 33
   }
 }
