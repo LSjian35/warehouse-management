@@ -43,11 +43,23 @@
       "parent_id": 3,
       "parent_type": "project",
       "created_at": "2026-12-13T12:15:36.094Z"
+    },
+    {
+      "id": 31,
+      "name": "e2e-upload-test.txt",
+      "original_name": "e2e-upload-test.txt",
+      "path": "files/e2e-upload-test.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/e2e-upload-test.txt",
+      "size": 53,
+      "type": "text/plain",
+      "parent_id": null,
+      "parent_type": "project",
+      "created_at": "2026-12-13T12:20:30.541Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 3,
-    "file": 31
+    "file": 32
   }
 }
