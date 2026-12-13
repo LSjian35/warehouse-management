@@ -258,7 +258,114 @@ async function uploadFileToBackend(filename, base64Content, meta, onProgress) {
     }, onProgress);
 }
 
-// ===== 大文件分片上传 =====
+// ===== 魔搭直传（默认通道）=====
+// 浏览器把 4MB 二进制分片直接发给魔搭创空间，再由创空间提交进模型仓库。
+// 这样既绕开 Netlify 函数 6MB 请求体上限，也不用让文件在 Netlify 中转一遍。
+// 没配魔搭时 /api/upload-ticket 会 404，自动回退到原来的通道。
+const MS_CHUNK_SIZE = 4 * 1024 * 1024;   // 与创空间端保持一致
+let _msTicket = undefined;               // undefined=还没问；null=不支持；对象=可用
+
+async function getUploadTicket() {
+    if (_msTicket !== undefined) return _msTicket;
+    try {
+        const data = await apiRequest('upload-ticket', 'POST', {});
+        _msTicket = (data && data.gateway && data.ticket) ? data : null;
+    } catch (e) {
+        console.warn('[upload] 魔搭通道不可用，回退旧通道:', e.message);
+        _msTicket = null;
+    }
+    return _msTicket;
+}
+
+function gatewayPutChunk(gateway, ticket, uploadId, index, total, blob, onProgress, attempt) {
+    const n = attempt || 0;
+    return new Promise((resolve, reject) => {
+        const form = new FormData();
+        form.append('file', blob, 'chunk.bin');
+        form.append('uploadId', uploadId);
+        form.append('index', String(index));
+        form.append('total', String(total));
+
+        const xhr = new XMLHttpRequest();
+        // 票据走查询参数：魔搭入口会剥掉 X-Studio-Token，且预检白名单不放行 X-Ticket，
+        // 而 FormData 是 simple request，不触发预检，?ticket= 能原样穿透入口。
+        xhr.open('POST', gateway + '/chunk?ticket=' + encodeURIComponent(ticket), true);
+        xhr.timeout = 180000;
+
+        const retry = () => setTimeout(() => {
+            gatewayPutChunk(gateway, ticket, uploadId, index, total, blob, onProgress, n + 1)
+                .then(resolve, reject);
+        }, 1000);
+
+        if (onProgress) {
+            xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
+        }
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) return resolve();
+            if (n === 0 && xhr.status >= 500) return retry();   // 服务端抖动重试一次
+            let msg = `HTTP ${xhr.status}`;
+            try {
+                const d = JSON.parse(xhr.responseText);
+                msg = d.detail || d.error || msg;
+            } catch (e) { /* ignore */ }
+            reject(new Error(`第 ${index + 1}/${total} 片上传失败：${msg}`));
+        };
+        xhr.onerror = () => (n === 0 ? retry() : reject(new Error('网络中断，上传失败（请检查网络后重试）')));
+        xhr.ontimeout = () => (n === 0 ? retry() : reject(new Error('上传超时（网络太慢），请稍后重试')));
+        xhr.send(form);
+    });
+}
+
+function gatewayAbort(gateway, ticket, uploadId) {
+    return fetch(gateway + '/abort?ticket=' + encodeURIComponent(ticket), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uploadId })
+    });
+}
+
+async function uploadFileViaGateway(file, parent_id, parent_type, ms) {
+    const uploadId = makeUploadId();
+    const total = Math.max(1, Math.ceil(file.size / MS_CHUNK_SIZE));
+    const gateway = String(ms.gateway).replace(/\/+$/, '');
+
+    console.log('[upload] 魔搭直传:', file.name, '大小:', file.size, '分片数:', total);
+    reportUploadProgress(0, file.size, file.name, 'upload');
+
+    try {
+        for (let i = 0; i < total; i++) {
+            const start = i * MS_CHUNK_SIZE;
+            const blob = file.slice(start, Math.min(start + MS_CHUNK_SIZE, file.size));
+            await gatewayPutChunk(gateway, ms.ticket, uploadId, i, total, blob, (loaded, xferTotal) => {
+                const ratio = xferTotal > 0 ? (loaded / xferTotal) : 0;
+                reportUploadProgress(start + Math.min(blob.size, Math.round(blob.size * ratio)),
+                    file.size, file.name, 'upload');
+            });
+            reportUploadProgress(Math.min(file.size, start + blob.size), file.size, file.name, 'upload');
+        }
+
+        // 分片已经由创空间合并并提交进仓库，这里只让后端落一条数据库记录
+        reportUploadProgress(file.size, file.size, file.name, 'assemble');
+        const record = await apiRequest('files/assemble', 'POST', {
+            path: 'files/' + file.name,
+            name: file.name,
+            size: file.size,
+            mime: file.type,
+            parent_id: parent_id,
+            parent_type: parent_type
+        });
+
+        reportUploadProgress(file.size, file.size, file.name, 'refresh');
+        await refreshDataCache();
+        return record;
+    } catch (e) {
+        // 中途失败：让创空间把这次上传的临时分片删掉
+        try { await gatewayAbort(gateway, ms.ticket, uploadId); } catch (ignored) { /* ignore */ }
+        throw e;
+    }
+}
+
+// ===== 大文件分片上传（旧通道，GitHub 存储时使用）=====
 // Netlify Function 的入站请求体上限是 6MB，超了直接 413。
 // 单文件 base64 后约放大 1.33 倍，所以原始文件超过 3.5MB 就必须分片。
 const SINGLE_UPLOAD_MAX = 3.5 * 1024 * 1024;       // 3.5MB 以内一次传完
@@ -467,6 +574,12 @@ const GitHubAPI = {
 
     async uploadFile(file, parent_id, parent_type) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
+
+        // 默认走魔搭直传；后端没配魔搭时回退到原来的通道
+        const ms = await getUploadTicket();
+        if (ms) {
+            return await uploadFileViaGateway(file, parent_id, parent_type, ms);
+        }
 
         // 大文件走分片：绕过 Netlify 6MB 的请求体上限
         if (file.size > SINGLE_UPLOAD_MAX) {

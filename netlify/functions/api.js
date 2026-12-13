@@ -23,7 +23,21 @@ const FILES_DIR = 'files';
 const TOKEN = process.env.GITHUB_TOKEN || '';
 const PASSWORD = process.env.ADMIN_PASSWORD || '';
 
+// ---------- 存储后端：魔搭（默认）或 GitHub（旧） ----------
+// 配了 MODELSCOPE_GATEWAY_BASE_URL + MODELSCOPE_REPO_ID 就走魔搭：
+//   浏览器 → 魔搭创空间（upload-gateway）→ 魔搭模型仓库
+// Netlify 函数只负责：登录、数据库、签发上传票据、以及代替浏览器做删除/复制。
+// 没配就退回原来的 GitHub 直存，线上线下都能跑。
+const MS_GATEWAY = (process.env.MODELSCOPE_GATEWAY_BASE_URL || '').replace(/\/+$/, '');
+const MS_REPO_ID = process.env.MODELSCOPE_REPO_ID || '';
+const MS_UPLOAD_KEY = process.env.GATEWAY_UPLOAD_KEY || '';
+// 票据签名密钥：Netlify 与创空间必须配同一个值
+const MS_SECRET = process.env.GATEWAY_SECRET || PASSWORD;
+const USE_MODELSCOPE = !!(MS_GATEWAY && MS_REPO_ID);
+const MS_REVISION = process.env.MODELSCOPE_REVISION || 'master';
+
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 小时
+const TICKET_TTL_MS = 60 * 60 * 1000;       // 上传票据 1 小时
 
 // ---------- 工具 ----------
 
@@ -130,8 +144,70 @@ async function gh(path, method = 'GET', body = null) {
 }
 
 function getDownloadUrl(filePath) {
+    if (USE_MODELSCOPE) return modelScopeUrl(filePath);
     // raw 与 jsdelivr 都能用；这里给 raw 直链，兼容性最好
     return `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${encodePath(filePath)}`;
+}
+
+// ---------- 魔搭：直链、网关调用、上传票据 ----------
+
+// 公开直链。魔搭会按扩展名给出正确的 Content-Type，且支持 Range，
+// 所以图片/PDF/视频预览和断点下载都能直接用。
+function modelScopeUrl(filePath) {
+    return `https://www.modelscope.cn/models/${MS_REPO_ID}/resolve/${MS_REVISION}/${encodePath(filePath)}`;
+}
+
+// 从数据库记录的 url 反推仓库内路径（老记录没有 path 字段时用）
+function pathFromUrl(url, name) {
+    const s = String(url || '');
+    const marker = `/resolve/${MS_REVISION}/`;
+    const i = s.indexOf(marker);
+    if (i >= 0) {
+        try { return decodeURIComponent(s.slice(i + marker.length)); } catch (e) { return s.slice(i + marker.length); }
+    }
+    const m = s.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/(.+)$/);
+    if (m) {
+        try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+    }
+    return `${FILES_DIR}/${safeName(name || '')}`;
+}
+
+function filePathOf(record) {
+    if (record && record.path) return record.path;
+    return pathFromUrl(record && record.url, record && record.name);
+}
+
+// 服务端调用创空间（删除/复制/移动），密钥只在这边
+async function gateway(path, body) {
+    if (!USE_MODELSCOPE) throw new Error('未配置魔搭网关');
+    const res = await fetch(MS_GATEWAY + path, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Upload-Key': MS_UPLOAD_KEY
+        },
+        body: JSON.stringify(body || {})
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (!res.ok) {
+        const err = new Error((data && (data.detail || data.error)) || `网关 ${res.status}`);
+        err.status = res.status;
+        throw err;
+    }
+    return data;
+}
+
+// 上传票据：浏览器拿它直接对创空间发分片，不用经过 Netlify 的 6MB 限制。
+// 票据本身是 HMAC 签名，创空间用同一个 GATEWAY_SECRET 校验，过期即废。
+function makeTicket() {
+    const payload = Buffer.from(JSON.stringify({
+        exp: Date.now() + TICKET_TTL_MS,
+        nonce: crypto.randomBytes(8).toString('hex')
+    })).toString('base64url');
+    const sig = crypto.createHmac('sha256', 'ticket|' + MS_SECRET).update(payload).digest('base64url');
+    return payload + '.' + sig;
 }
 
 // ---------- 数据库读写 ----------
@@ -357,6 +433,10 @@ async function handleChunkAbort(body) {
 }
 
 async function handleAssemble(body) {
+    // 魔搭模式：文件已经由浏览器直接传到创空间并提交进仓库了，
+    // 这里只需要核对路径、写一条数据库记录。
+    if (USE_MODELSCOPE) return await recordModelScopeFile(body);
+
     const { uploadId, name, size, mime, parent_id, parent_type } = body;
     const total = parseInt(body.total);
     if (!uploadId) throw new Error('缺少 uploadId');
@@ -420,6 +500,33 @@ async function handleAssemble(body) {
 
 // ---------- 业务逻辑 ----------
 
+// 魔搭模式下的「上传完成」：创空间已经写好文件，这里落库
+async function recordModelScopeFile(body) {
+    const { name, size, mime, parent_id, parent_type } = body;
+    const clean = safeName(name);
+    if (!clean) throw new Error('文件名不合法');
+
+    const filePath = body.path ? safeName(body.path) : `${FILES_DIR}/${clean}`;
+    if (!filePath) throw new Error('路径不合法');
+
+    const { data, sha } = await loadDb();
+    const record = {
+        id: data.nextId.file++,
+        name,
+        original_name: name,
+        path: filePath,
+        url: getDownloadUrl(filePath),
+        size: parseInt(size) || 0,
+        type: mime || '',
+        parent_id: parseInt(parent_id),
+        parent_type: parent_type,
+        created_at: new Date().toISOString()
+    };
+    data.files.push(record);
+    await saveDb(data, sha);
+    return record;
+}
+
 async function handleCreate(type, body) {
     const { data, sha } = await loadDb();
 
@@ -448,6 +555,9 @@ async function handleCreate(type, body) {
     }
 
     if (type === 'file') {
+        if (USE_MODELSCOPE) {
+            throw new Error('新版上传已改走分片通道，请刷新页面后重试');
+        }
         const { name, base64, size, mime, parent_id, parent_type } = body;
         if (!name || !base64) throw new Error('缺少文件名或内容');
 
@@ -548,11 +658,17 @@ async function handleDelete(type, id) {
     const { data, sha } = await loadDb();
     const nid = parseInt(id);
 
+    // 被删掉的实体文件（用于魔搭侧清理，避免占着空间）
+    const removed = [];
+
     if (type === 'project') {
+        const gone = data.files.filter(f => f.parent_id === nid && f.parent_type === 'project');
+        removed.push(...gone);
         data.files = data.files.filter(f => !(f.parent_id === nid && f.parent_type === 'project'));
         data.folders = data.folders.filter(f => f.project_id !== nid);
         data.projects = data.projects.filter(p => p.id !== nid);
         await saveDb(data, sha);
+        await purgeBlobs(removed);
         return { message: '项目已删除' };
     }
 
@@ -565,19 +681,55 @@ async function handleDelete(type, id) {
             return ids;
         };
         const all = collect(nid);
+        const gone = data.files.filter(f => !(f.parent_type !== 'folder' || !all.includes(f.parent_id)));
+        removed.push(...gone);
         data.files = data.files.filter(f => !(f.parent_type === 'folder' && all.includes(f.parent_id)));
         data.folders = data.folders.filter(f => !all.includes(f.id));
         await saveDb(data, sha);
+        await purgeBlobs(removed);
         return { message: '文件夹已删除' };
     }
 
     if (type === 'file') {
+        const gone = data.files.filter(f => f.id === nid);
+        removed.push(...gone);
         data.files = data.files.filter(f => f.id !== nid);
         await saveDb(data, sha);
+        await purgeBlobs(removed);
         return { message: '文件已删除' };
     }
 
     throw new Error('未知的删除类型: ' + type);
+}
+
+// 删除魔搭仓库里的实体文件。失败只记日志：数据库记录已经删了，
+// 不该因为存储侧一次网络抖动就让用户以为没删成功（残留能靠后台清理）。
+async function purgeBlobs(records) {
+    if (!USE_MODELSCOPE || !records || !records.length) return;
+    // 同一条物理文件可能被多个记录共用（复制出来的副本），先去重
+    const seen = new Set();
+    const paths = [];
+    for (const r of records) {
+        const p = filePathOf(r);
+        if (!p || seen.has(p)) continue;
+        seen.add(p);
+        paths.push(p);
+    }
+    if (!paths.length) return;
+
+    // 其它记录还在引用同一路径的，不能删
+    const { data } = await loadDb();
+    const stillUsed = new Set(data.files.map(filePathOf));
+    const deletable = paths.filter(p => !stillUsed.has(p));
+    if (!deletable.length) return;
+
+    for (let i = 0; i < deletable.length; i += 50) {
+        try {
+            await gateway('/delete', { paths: deletable.slice(i, i + 50) });
+        } catch (e) {
+            console.error('[api] 删除魔搭文件失败:', e.message, deletable.slice(i, i + 50));
+        }
+    }
 }
 
 // 复制：只复制数据库记录，实体文件与原件共用同一个 blob，
@@ -687,6 +839,12 @@ exports.handler = async (event) => {
         if (!TOKEN) warnings.push('未配置 GITHUB_TOKEN，所有写操作都会失败');
         if (!PASSWORD) warnings.push('未配置 ADMIN_PASSWORD，无法登录');
         if (PASSWORD && PASSWORD.length < 8) warnings.push('ADMIN_PASSWORD 太短，建议至少 8 位');
+        if (!USE_MODELSCOPE && (process.env.MODELSCOPE_GATEWAY_BASE_URL || process.env.MODELSCOPE_REPO_ID)) {
+            warnings.push('魔搭配置不完整，暂时仍用 GitHub 存储');
+        }
+        if (USE_MODELSCOPE && !process.env.GATEWAY_SECRET) {
+            warnings.push('未配置 GATEWAY_SECRET，正在用 ADMIN_PASSWORD 签发票据（建议单独设一个）');
+        }
 
         return json(200, {
             ok: !!(TOKEN && PASSWORD),
@@ -695,6 +853,8 @@ exports.handler = async (event) => {
             owner: OWNER,
             repo: REPO,
             branch: BRANCH,
+            storage: USE_MODELSCOPE ? 'modelscope' : 'github',
+            modelscopeRepo: USE_MODELSCOPE ? MS_REPO_ID : null,
             warnings
         });
     }
@@ -756,6 +916,18 @@ exports.handler = async (event) => {
     }
 
     try {
+        // POST /api/upload-ticket —— 签发魔搭直传票据
+        // 浏览器拿 gateway + ticket 就直接对创空间发分片，文件不经过 Netlify
+        if (method === 'POST' && segments[0] === 'upload-ticket') {
+            if (!USE_MODELSCOPE) return fail(404, '未配置魔搭存储（MODELSCOPE_GATEWAY_BASE_URL / MODELSCOPE_REPO_ID）');
+            return json(200, {
+                gateway: MS_GATEWAY,
+                ticket: makeTicket(),
+                chunkSize: 4 * 1024 * 1024,
+                expiresIn: TICKET_TTL_MS
+            });
+        }
+
         // POST /api/database/reset —— 把数据库清空（危险操作）
         if (method === 'POST' && segments[0] === 'database' && segments[1] === 'reset') {
             let body = {};
