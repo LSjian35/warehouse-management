@@ -910,8 +910,9 @@ exports.handler = async (event) => {
         return json(200, { token: makeSession(), expiresIn: SESSION_TTL_MS });
     }
 
-    // 其余操作都要登录
-    if (!verifySession(auth)) {
+    // 读接口（GET）允许匿名访问：别人可以浏览项目和下载文件，但改不了任何东西。
+    // 所有写操作（POST / PATCH / DELETE）仍然必须登录。
+    if (method !== 'GET' && !verifySession(auth)) {
         return json(401, { error: '未登录或登录已过期' });
     }
 
