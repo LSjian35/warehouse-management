@@ -50,11 +50,23 @@
       "parent_id": null,
       "parent_type": "project",
       "created_at": "2026-12-13T12:20:30.541Z"
+    },
+    {
+      "id": 34,
+      "name": "PCLLK.exe",
+      "original_name": "PCLLK.exe",
+      "path": "files/PCLLK.exe",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/PCLLK.exe",
+      "size": 6506496,
+      "type": "application/x-msdownload",
+      "parent_id": 3,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:08:44.465Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 5,
-    "file": 34
+    "file": 35
   }
 }
