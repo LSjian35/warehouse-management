@@ -74,6 +74,13 @@
       "project_id": 3,
       "parent_folder_id": 3,
       "created_at": "2026-12-16T06:44:21.934Z"
+    },
+    {
+      "id": 15,
+      "name": "gg.essential.mod",
+      "project_id": 3,
+      "parent_folder_id": 13,
+      "created_at": "2026-12-16T06:44:24.121Z"
     }
   ],
   "files": [
@@ -355,7 +362,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 15,
+    "folder": 16,
     "file": 76
   }
 }
