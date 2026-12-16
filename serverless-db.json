@@ -508,6 +508,13 @@
       "project_id": 3,
       "parent_folder_id": 425,
       "created_at": "2026-12-16T08:01:41.554Z"
+    },
+    {
+      "id": 472,
+      "name": "1.1.0",
+      "project_id": 3,
+      "parent_folder_id": 425,
+      "created_at": "2026-12-16T08:01:43.768Z"
     }
   ],
   "files": [
@@ -1005,7 +1012,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 472,
+    "folder": 473,
     "file": 101
   }
 }
