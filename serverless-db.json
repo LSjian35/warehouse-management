@@ -112,11 +112,23 @@
       "parent_id": 5,
       "parent_type": "folder",
       "created_at": "2026-12-16T05:09:39.389Z"
+    },
+    {
+      "id": 38,
+      "name": "CustomSkin.png",
+      "original_name": "CustomSkin.png",
+      "path": "files/CustomSkin.png",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/CustomSkin.png",
+      "size": 1060,
+      "type": "image/png",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:10:56.379Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 7,
-    "file": 38
+    "file": 39
   }
 }
