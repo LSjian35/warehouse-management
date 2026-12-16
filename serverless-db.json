@@ -232,11 +232,23 @@
       "parent_id": 6,
       "parent_type": "folder",
       "created_at": "2026-12-16T05:11:37.289Z"
+    },
+    {
+      "id": 48,
+      "name": "Log2.txt",
+      "original_name": "Log2.txt",
+      "path": "files/Log2.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log2.txt",
+      "size": 149245,
+      "type": "text/plain",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:42.652Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 7,
-    "file": 48
+    "file": 49
   }
 }
