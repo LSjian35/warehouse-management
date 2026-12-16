@@ -339,11 +339,23 @@
       "parent_id": 7,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:38:40.717Z"
+    },
+    {
+      "id": 56,
+      "name": "LatestLaunch.bat",
+      "original_name": "LatestLaunch.bat",
+      "path": "files/LatestLaunch.bat",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/LatestLaunch.bat",
+      "size": 10533,
+      "type": "",
+      "parent_id": 8,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T06:38:44.309Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 12,
-    "file": 56
+    "file": 57
   }
 }
