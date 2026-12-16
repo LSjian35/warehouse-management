@@ -795,11 +795,23 @@
       "parent_id": 413,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:58:35.525Z"
+    },
+    {
+      "id": 101,
+      "name": "onboarding.json",
+      "original_name": "onboarding.json",
+      "path": "files/onboarding.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/onboarding.json",
+      "size": 113,
+      "type": "application/json",
+      "parent_id": 495,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T08:03:04.757Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 497,
-    "file": 101
+    "file": 102
   }
 }
