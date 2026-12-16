@@ -124,11 +124,23 @@
       "parent_id": 6,
       "parent_type": "folder",
       "created_at": "2026-12-16T05:10:56.379Z"
+    },
+    {
+      "id": 39,
+      "name": "friends.json",
+      "original_name": "friends.json",
+      "path": "files/friends.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/friends.json",
+      "size": 328,
+      "type": "application/json",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:00.617Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 7,
-    "file": 39
+    "file": 40
   }
 }
