@@ -373,11 +373,23 @@
       "parent_id": 395,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:55:45.778Z"
+    },
+    {
+      "id": 80,
+      "name": "options.txt",
+      "original_name": "options.txt",
+      "path": "files/options.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/options.txt",
+      "size": 3846,
+      "type": "text/plain",
+      "parent_id": 395,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:55:59.529Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 403,
-    "file": 80
+    "file": 81
   }
 }
