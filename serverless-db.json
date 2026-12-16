@@ -819,11 +819,23 @@
       "parent_id": 496,
       "parent_type": "folder",
       "created_at": "2026-12-16T08:03:09.933Z"
+    },
+    {
+      "id": 103,
+      "name": "2026-04-03T11_52_28.021150300Z.har.gz",
+      "original_name": "2026-04-03T11_52_28.021150300Z.har.gz",
+      "path": "files/2026-04-03T11_52_28.021150300Z.har.gz",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/2026-04-03T11_52_28.021150300Z.har.gz",
+      "size": 819,
+      "type": "application/x-gzip",
+      "parent_id": 496,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T08:03:15.038Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 497,
-    "file": 103
+    "file": 104
   }
 }
