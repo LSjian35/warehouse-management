@@ -396,6 +396,13 @@
       "project_id": 3,
       "parent_folder_id": 13,
       "created_at": "2026-12-16T06:46:38.842Z"
+    },
+    {
+      "id": 82,
+      "name": "sk",
+      "project_id": 3,
+      "parent_folder_id": 67,
+      "created_at": "2026-12-16T06:46:40.157Z"
     }
   ],
   "files": [
@@ -677,7 +684,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 82,
+    "folder": 83,
     "file": 76
   }
 }
