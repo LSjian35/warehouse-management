@@ -160,11 +160,23 @@
       "parent_id": 6,
       "parent_type": "folder",
       "created_at": "2026-12-16T05:11:08.402Z"
+    },
+    {
+      "id": 42,
+      "name": "libwebp.dll",
+      "original_name": "libwebp.dll",
+      "path": "files/libwebp.dll",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/libwebp.dll",
+      "size": 457728,
+      "type": "application/x-msdownload",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:13.720Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 7,
-    "file": 42
+    "file": 43
   }
 }
