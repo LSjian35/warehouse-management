@@ -165,6 +165,13 @@
       "project_id": 3,
       "parent_folder_id": 21,
       "created_at": "2026-12-16T06:44:41.941Z"
+    },
+    {
+      "id": 28,
+      "name": "mods",
+      "project_id": 3,
+      "parent_folder_id": 20,
+      "created_at": "2026-12-16T06:44:43.104Z"
     }
   ],
   "files": [
@@ -446,7 +453,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 28,
+    "folder": 29,
     "file": 76
   }
 }
