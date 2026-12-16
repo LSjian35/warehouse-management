@@ -325,11 +325,23 @@
       "parent_id": 8,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:39:24.984Z"
+    },
+    {
+      "id": 76,
+      "name": "usercache.json",
+      "original_name": "usercache.json",
+      "path": "files/usercache.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/usercache.json",
+      "size": 107,
+      "type": "application/json",
+      "parent_id": 395,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:55:05.111Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 403,
-    "file": 76
+    "file": 77
   }
 }
