@@ -60,6 +60,13 @@
       "project_id": 3,
       "parent_folder_id": 3,
       "created_at": "2026-12-16T07:26:49.588Z"
+    },
+    {
+      "id": 403,
+      "name": "versions",
+      "project_id": 3,
+      "parent_folder_id": 395,
+      "created_at": "2026-12-16T07:56:27.605Z"
     }
   ],
   "files": [
@@ -401,7 +408,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 403,
+    "folder": 404,
     "file": 82
   }
 }
