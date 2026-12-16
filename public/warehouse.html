@@ -1202,11 +1202,11 @@
                     <span class="path-icon">📦</span>
                 </div>
                 <div class="admin-actions" id="adminActions">
-                    <button class="toolbar-btn primary" onclick="showAddProject()" title="添加项目">➕ 项目</button>
-                    <button class="toolbar-btn" onclick="showAddFolder()" title="添加文件夹">➕ 文件夹</button>
-                    <button class="toolbar-btn" onclick="showAddFile()" title="添加文件">➕ 文件</button>
-                    <button class="toolbar-btn" id="btnOpen" onclick="openSelected()" title="打开选中" disabled>▶ 打开</button>
-                    <button class="toolbar-btn" id="btnDelete" onclick="deleteSelected()" title="删除选中" disabled>🗑 删除</button>
+                    <button class="toolbar-btn primary" onclick="showAddProject()" title="添加项目"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 项目</button>
+                    <button class="toolbar-btn" onclick="showAddFolder()" title="添加文件夹"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 文件夹</button>
+                    <button class="toolbar-btn" onclick="showAddFile()" title="添加文件"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 文件</button>
+                    <button class="toolbar-btn" id="btnOpen" onclick="openSelected()" title="打开选中" disabled><svg class="ms-icon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg> 打开</button>
+                    <button class="toolbar-btn" id="btnDelete" onclick="deleteSelected()" title="删除选中" disabled><svg class="ms-icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v5M14 11v5M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> 删除</button>
                 </div>
                 <input type="text" class="search-box" id="searchBox" placeholder="搜索..." oninput="handleSearch()">
                 <div class="view-toggle" id="viewToggle">
@@ -1241,25 +1241,25 @@
 
     <!-- Context Menu -->
     <div class="context-menu" id="contextMenu">
-        <div class="context-menu-item" data-action="open"><span class="ctx-icon">📂</span>打开</div>
-        <div class="context-menu-item" data-action="download"><span class="ctx-icon">⬇</span>下载</div>
+        <div class="context-menu-item" data-action="open"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></span>打开</div>
+        <div class="context-menu-item" data-action="download"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14"/></svg></span>下载</div>
         <div class="context-menu-separator"></div>
-        <div class="context-menu-item" data-action="copy"><span class="ctx-icon">📄</span>复制<span class="ctx-shortcut">Ctrl+C</span></div>
-        <div class="context-menu-item" data-action="cut"><span class="ctx-icon">✂️</span>剪切<span class="ctx-shortcut">Ctrl+X</span></div>
-        <div class="context-menu-item" data-action="paste"><span class="ctx-icon">📋</span>粘贴<span class="ctx-shortcut">Ctrl+V</span></div>
+        <div class="context-menu-item" data-action="copy"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg></span>复制<span class="ctx-shortcut">Ctrl+C</span></div>
+        <div class="context-menu-item" data-action="cut"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><path d="M8 7.5 20 18M8 16.5 20 6"/></svg></span>剪切<span class="ctx-shortcut">Ctrl+X</span></div>
+        <div class="context-menu-item" data-action="paste"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1M9 11h6M9 15h4"/></svg></span>粘贴<span class="ctx-shortcut">Ctrl+V</span></div>
         <div class="context-menu-separator"></div>
-        <div class="context-menu-item" data-action="rename"><span class="ctx-icon">✏️</span>重命名<span class="ctx-shortcut">F2</span></div>
-        <div class="context-menu-item" data-action="copyUrl"><span class="ctx-icon">🔗</span>复制地址</div>
-        <div class="context-menu-item" data-action="properties"><span class="ctx-icon">ℹ️</span>属性</div>
+        <div class="context-menu-item" data-action="rename"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16v4z"/><path d="m14 6 4 4"/></svg></span>重命名<span class="ctx-shortcut">F2</span></div>
+        <div class="context-menu-item" data-action="copyUrl"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>复制地址</div>
+        <div class="context-menu-item" data-action="properties"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>属性</div>
         <div class="context-menu-separator"></div>
-        <div class="context-menu-item" data-action="addFile"><span class="ctx-icon">📄</span>添加文件</div>
-        <div class="context-menu-item" data-action="addFolder"><span class="ctx-icon">📁</span>添加文件夹</div>
-        <div class="context-menu-item" data-action="addProject"><span class="ctx-icon">📦</span>添加项目</div>
+        <div class="context-menu-item" data-action="addFile"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span>添加文件</div>
+        <div class="context-menu-item" data-action="addFolder"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M12 11v5M9.5 13.5h5"/></svg></span>添加文件夹</div>
+        <div class="context-menu-item" data-action="addProject"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M3 10h18M8 7v13M15 12v4M13 14h4"/></svg></span>添加项目</div>
         <div class="context-menu-separator"></div>
-        <div class="context-menu-item" data-action="selectAll"><span class="ctx-icon">▣</span>全选<span class="ctx-shortcut">Ctrl+A</span></div>
-        <div class="context-menu-item" data-action="refresh"><span class="ctx-icon">⟳</span>刷新<span class="ctx-shortcut">F5</span></div>
+        <div class="context-menu-item" data-action="selectAll"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-5"/></svg></span>全选<span class="ctx-shortcut">Ctrl+A</span></div>
+        <div class="context-menu-item" data-action="refresh"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-3M4 13a8 8 0 0 0 14.5 3"/><path d="M4 4v4h4M20 20v-4h-4"/></svg></span>刷新<span class="ctx-shortcut">F5</span></div>
         <div class="context-menu-separator"></div>
-        <div class="context-menu-item delete" data-action="delete"><span class="ctx-icon">🗑</span>删除<span class="ctx-shortcut">Del</span></div>
+        <div class="context-menu-item delete" data-action="delete"><span class="ctx-icon"><svg class="ms-icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v5M14 11v5M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span>删除<span class="ctx-shortcut">Del</span></div>
     </div>
 
     <!-- Modal -->
@@ -1276,6 +1276,7 @@
             </div>
             <div class="modal-footer">
                 <button class="modal-btn" onclick="closeModal()">取消</button>
+                <button class="modal-btn" id="modalAltBtn" onclick="confirmModalAlt()" style="display:none">自动重命名</button>
                 <button class="modal-btn confirm" id="modalConfirmBtn" onclick="confirmModal()">确定</button>
             </div>
         </div>
@@ -2535,31 +2536,63 @@
                 return;
             }
 
-            // 网页和纯文本都用 blob 打开：直接打开远端 URL 会被 IDM 之类下载扩展当成下载，
-            // 弹出「Extension Can't Connect」窗口，根本看不到内容。
+            // 网页、纯文本以及图片/视频/音频/PDF 都先 fetch 成 blob 再打开：
+            // 直接把远端 URL 交给 window.open 会被 IDM 之类下载扩展拦截（弹出“Extension Can't Connect”），
+            // 旧的 jsdelivr 链接在国内也经常 502。blob: 是当前页源的 URL，扩展不会当成下载链接。
             const name = (file.name || '').toLowerCase();
             const TEXT_EXT = ['.txt', '.json', '.md', '.js', '.css', '.csv', '.log', '.xml', '.yml', '.yaml', '.ini', '.conf', '.bat', '.sh', '.py'];
             const isWeb = name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.svg');
             const isText = TEXT_EXT.some(ext => name.endsWith(ext));
-            if (isWeb || isText) {
-                const mime = isWeb ? (name.endsWith('.svg') ? 'image/svg+xml' : 'text/html') : 'text/plain';
+            const mime = file.type || '';
+            const isBinaryPreview = mime.startsWith('image/') || mime.startsWith('video/') || mime.startsWith('audio/') ||
+                mime === 'application/pdf' || /\.(png|jpe?g|gif|webp|bmp|mp4|webm|mov|mp3|wav|ogg|pdf)$/.test(name);
+
+            if (isWeb || isText || isBinaryPreview) {
                 fetchWithFallback(file.url)
-                    .then(r => r.text())
-                    .then(text => {
-                        const blob = new Blob([text], { type: mime + ';charset=utf-8' });
+                    .then(r => (isWeb || isText) ? r.text() : r.blob())
+                    .then(payload => {
+                        let blob;
+                        if (typeof payload === 'string') {
+                            const mimeType = isWeb ? (name.endsWith('.svg') ? 'image/svg+xml' : 'text/html') : 'text/plain';
+                            blob = new Blob([payload], { type: mimeType + ';charset=utf-8' });
+                        } else {
+                            blob = payload;
+                            // 魔搭/raw 返回的 Content-Type 有时是 octet-stream，按扩展名补一个
+                            if (!blob.type || blob.type === 'application/octet-stream') {
+                                blob = new Blob([blob], { type: guessMimeFromName(name) });
+                            }
+                        }
                         const url = URL.createObjectURL(blob);
                         window.open(url, '_blank');
-                        // 60 秒后释放，留足加载时间
-                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                        // 10 分钟后释放，留足加载/拖进度条时间
+                        setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
                     })
                     .catch(err => {
-                        console.warn('[preview] 取回源码失败，改为直接打开:', err.message);
+                        console.warn('[preview] 取回文件失败，改为直接打开:', err.message);
                         window.open(jsdelivrToRaw(file.url) || file.url, '_blank');
                     });
                 return;
             }
 
             window.open(file.url, '_blank');
+        }
+
+        // 按扩展名猜 MIME，供 blob 预览时补齐缺失的 Content-Type
+        function guessMimeFromName(name) {
+            if (name.endsWith('.pdf')) return 'application/pdf';
+            if (name.endsWith('.png')) return 'image/png';
+            if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+            if (name.endsWith('.gif')) return 'image/gif';
+            if (name.endsWith('.webp')) return 'image/webp';
+            if (name.endsWith('.bmp')) return 'image/bmp';
+            if (name.endsWith('.svg')) return 'image/svg+xml';
+            if (name.endsWith('.mp4')) return 'video/mp4';
+            if (name.endsWith('.webm')) return 'video/webm';
+            if (name.endsWith('.mov')) return 'video/quicktime';
+            if (name.endsWith('.mp3')) return 'audio/mpeg';
+            if (name.endsWith('.wav')) return 'audio/wav';
+            if (name.endsWith('.ogg')) return 'audio/ogg';
+            return 'application/octet-stream';
         }
 
         function setSort(field) {
@@ -2629,9 +2662,9 @@
             e.preventDefault();
             contextTarget = { type, id };
             const menu = document.getElementById('contextMenu');
+            // 先量尺寸再定位：菜单项会按目标类型增删，固定预留 200px 会在下方溢出
+            menu.style.visibility = 'hidden';
             menu.style.display = 'block';
-            menu.style.left = Math.min(e.pageX, window.innerWidth - 200) + 'px';
-            menu.style.top = Math.min(e.pageY, window.innerHeight - 200) + 'px';
 
             const items = menu.querySelectorAll('.context-menu-item');
             items.forEach(item => {
@@ -2654,7 +2687,7 @@
                     // 右键文件：只能打开/下载/删除/重命名/属性，不能添加
                     if (['addFile', 'addFolder', 'addProject'].includes(action)) show = false;
                     if (action === 'open') {
-                        item.querySelector('.ctx-icon').textContent = '▶';
+                        item.querySelector('.ctx-icon').innerHTML = actionIconSvg('open');
                         item.childNodes[1].textContent = '打开';
                     }
                     if (action === 'download') show = true;
@@ -2662,14 +2695,14 @@
                     // 右键文件夹：可以打开/重命名/删除/属性，可添加文件/子文件夹
                     if (['addProject', 'download'].includes(action)) show = false;
                     if (action === 'open') {
-                        item.querySelector('.ctx-icon').textContent = '📂';
+                        item.querySelector('.ctx-icon').innerHTML = fileIconSvg('folder');
                         item.childNodes[1].textContent = '打开';
                     }
                 } else if (type === 'project') {
                     // 右键项目：可以打开/添加文件/文件夹/重命名/删除/属性
                     if (action === 'download') show = false;
                     if (action === 'open') {
-                        item.querySelector('.ctx-icon').textContent = '📂';
+                        item.querySelector('.ctx-icon').innerHTML = fileIconSvg('folder');
                         item.childNodes[1].textContent = '打开';
                     }
                 } else if (type === 'background') {
@@ -2681,6 +2714,16 @@
 
                 item.style.display = show ? 'flex' : 'none';
             });
+
+            // position: fixed 用视口坐标（clientX/clientY），按实际菜单尺寸夹紧
+            const rect = menu.getBoundingClientRect();
+            const vw = window.innerWidth, vh = window.innerHeight;
+            let left = e.clientX, top = e.clientY;
+            if (left + rect.width > vw - 4) left = Math.max(4, vw - rect.width - 4);
+            if (top + rect.height > vh - 4) top = Math.max(4, vh - rect.height - 4);
+            menu.style.left = left + 'px';
+            menu.style.top = top + 'px';
+            menu.style.visibility = '';
         }
 
         function handleContextAction(action) {
@@ -2842,6 +2885,7 @@
         function showAddFolder() {
             if (!hasWriteAccess()) return;
             if (!currentProject) { showToast('请先选择一个项目', 'error'); return; }
+            hideModalAlt();
             document.getElementById('modalTitle').textContent = '添加文件夹';
             const input = document.getElementById('modalInput');
             input.placeholder = '请输入文件夹名称（或选择本地文件夹）';
@@ -2939,6 +2983,7 @@
         function showAddFile() {
             if (!hasWriteAccess()) return;
             if (!currentProject) { showToast('请先选择一个项目或文件夹', 'error'); return; }
+            hideModalAlt();
             document.getElementById('modalTitle').textContent = '添加文件';
             document.getElementById('modalInput').classList.add('hidden');
             document.getElementById('modalPassword').classList.add('hidden');
@@ -3029,11 +3074,33 @@
             }, delay);
         }
 
+        // ==================== 上传重名处理 ====================
+        // 同名文件在仓库里共用同一物理路径（files/<name>）。如果数据库再新增一条记录，
+        // 两条记录会指向同一个 blob，删掉其中一条就会把另一条的文件也删掉。
+        // 所以上传前先查同目录同名：覆盖 = 复用原记录 id；保留两者 = 改名上传。
+        async function loadSiblingFiles(parentId, parentType) {
+            let data;
+            try { data = await loadDataFromGitHub(true); } catch (e) { data = await loadDataFromGitHub(); }
+            const files = (data && data.files) || [];
+            return files.filter(f => f.parent_id === parentId && f.parent_type === parentType);
+        }
+
+        // 生成不重名的名字：xxx.ext → xxx (1).ext
+        function makeUniqueFileName(name, existingNames) {
+            const dot = name.lastIndexOf('.');
+            const base = dot > 0 ? name.slice(0, dot) : name;
+            const ext = dot > 0 ? name.slice(dot) : '';
+            let i = 1;
+            let candidate = `${base} (${i})${ext}`;
+            while (existingNames.has(candidate)) { i++; candidate = `${base} (${i})${ext}`; }
+            return candidate;
+        }
+
         // 单文件上传：统一用 GitHubAPI.uploadFile（>3.5MB 自动分片）
-        async function uploadSingleFile(file, parentId, parentType) {
+        async function uploadSingleFile(file, parentId, parentType, options = {}) {
             showUploadStart(file.name, file.size);
             try {
-                const record = await GitHubAPI.uploadFile(file, parentId, parentType);
+                const record = await GitHubAPI.uploadFile(file, parentId, parentType, options);
                 window.updateUploadProgress(file.size, file.size, file.name, 'refresh');
                 hideUploadProgress();
                 return record;
@@ -3046,27 +3113,55 @@
         async function handleFileSelect(e) {
             const file = e.target.files[0];
             if (!file) return;
+            e.target.value = ''; // 立刻清空，用户取消重名弹窗后还能再次选择同一个文件
             const parentId = currentFolder || currentProject;
             const parentType = currentFolder ? 'folder' : 'project';
+
+            const doUpload = async (targetFile, options) => {
+                try {
+                    await uploadSingleFile(targetFile, parentId, parentType, options || {});
+                    closeModal();
+                    await loadContents();
+                    showToast('文件上传成功', 'success');
+                } catch (err) {
+                    showToast('上传失败: ' + err.message, 'error');
+                }
+            };
+
+            let siblings = [];
             try {
-                await uploadSingleFile(file, parentId, parentType);
-                closeModal();
-                await loadContents();
-                showToast('文件上传成功', 'success');
+                siblings = await loadSiblingFiles(parentId, parentType);
             } catch (err) {
-                showToast('上传失败: ' + err.message, 'error');
+                siblings = []; // 查不到同目录文件时不阻塞上传（与旧行为一致）
             }
-            e.target.value = '';
+            const existing = siblings.find(f => f.name === file.name);
+            if (!existing) {
+                await doUpload(file, {});
+                return;
+            }
+
+            const names = new Set(siblings.map(f => f.name));
+            const newName = makeUniqueFileName(file.name, names);
+            showConflictModal(file.name, newName, (choice) => {
+                if (choice === 'overwrite') {
+                    doUpload(file, { overwriteId: existing.id });
+                } else {
+                    const renamed = new File([file], newName, { type: file.type, lastModified: file.lastModified });
+                    doUpload(renamed, {});
+                }
+            });
         }
 
-        async function deleteItem(type, id, skipConfirm = false) {
-            if (!hasWriteAccess()) return;
-            if (!skipConfirm && !confirm('确定要删除吗?')) return;
+        async function deleteItem(type, id, skipConfirm = false, options = {}) {
+            if (!hasWriteAccess()) return false;
+            const silent = !!options.silent;
+            const refresh = options.refresh !== false;
+            if (!skipConfirm && !confirm('确定要删除吗?')) return false;
             try {
                 if (type === 'project') {
                     await apiDelete(`/api/projects/${id}`);
                     if (currentProject === id) { currentProject = null; currentFolder = null; showEmptyState(); }
-                    loadProjects();
+                    if (refresh) await loadProjects();
                 } else if (type === 'folder') {
                     const deletedFolder = folderMap[id];
                     await apiDelete(`/api/folders/${id}`);
@@ -3083,23 +3178,41 @@
                     }
                     // 清理 folderMap 中的记录
                     delete folderMap[id];
-                    await loadContents();
+                    if (refresh) await loadContents();
                 } else if (type === 'file') {
                     await apiDelete(`/api/files/${id}`);
-                    await loadContents();
+                    if (refresh) await loadContents();
                 }
                 selectedItems = selectedItems.filter(s => !(s.id === id && s.type === type));
-                showToast('删除成功', 'success');
+                if (refresh) {
+                    updateStatusBar();
+                    if (!silent) showToast('删除成功', 'success');
+                }
+                return true;
             } catch (err) {
-                showToast('删除失败', 'error');
+                if (!silent) showToast('删除失败', 'error');
+                return false;
             }
         }
 
-        function deleteSelected() {
+        // 串行删除：并发 deleteItem 会各自基于旧 db 读-改-写，容易互相覆盖（记录"复活"）。
+        async function deleteSelected() {
             if (!hasWriteAccess() || selectedItems.length === 0) return;
             if (!confirm(`确定要删除选中的 ${selectedItems.length} 个项目吗?`)) return;
-            selectedItems.forEach(item => deleteItem(item.type, item.id, true));
+            const items = selectedItems.slice();
+            let okCount = 0, failCount = 0;
+            showToast(`正在删除 ${items.length} 个项目…`, 'info');
+            for (const item of items) {
+                const ok = await deleteItem(item.type, item.id, true, { refresh: false, silent: true });
+                if (ok) okCount++;
+                else failCount++;
+            }
             selectedItems = [];
+            if (currentProject) await loadContents();
+            if (items.some(it => it.type === 'project')) await loadProjects();
+            updateStatusBar();
+            if (failCount > 0) showToast(`删除完成：${okCount} 成功，${failCount} 失败`, 'warning');
+            else showToast(`已删除 ${okCount} 个项目`, 'success');
         }
 
         // 真正触发「下载」：<a download> 对同源有效，跨域直链会被忽略 download 属性，
@@ -3142,7 +3255,17 @@
         }
 
         // ==================== Modals ====================
+        let modalAltCallback = null;
+
+        // 隐藏「第三按钮」（重名冲突时才显示）
+        function hideModalAlt() {
+            modalAltCallback = null;
+            const altBtn = document.getElementById('modalAltBtn');
+            if (altBtn) altBtn.style.display = 'none';
+        }
+
         function showModal(title, placeholder, callback, defaultValue) {
+            hideModalAlt();
             document.getElementById('modalTitle').textContent = title;
             document.getElementById('modalContent').classList.add('hidden');
             const input = document.getElementById('modalInput');
@@ -3160,6 +3283,7 @@
         }
 
         function showPasswordModal(title, callback) {
+            hideModalAlt();
             document.getElementById('modalTitle').textContent = title;
             document.getElementById('modalContent').classList.add('hidden');
             document.getElementById('modalInput').classList.add('hidden');
@@ -3176,6 +3300,7 @@
         }
 
         function showConfirmModal(title, callback) {
+            hideModalAlt();
             document.getElementById('modalTitle').textContent = title;
             document.getElementById('modalContent').classList.add('hidden');
             document.getElementById('modalInput').classList.add('hidden');
@@ -3191,6 +3316,7 @@
         // 展示一段 HTML 内容（如「属性」）：用 innerHTML 渲染，
         // 不能走 showConfirmModal——它用 textContent，会把标签当源码显示成「乱码」。
         function showInfoModal(title, bodyHTML) {
+            hideModalAlt();
             document.getElementById('modalTitle').textContent = title;
             const mc = document.getElementById('modalContent');
             mc.innerHTML = bodyHTML || '';
@@ -3211,7 +3337,49 @@
             document.getElementById('modalFile').value = '';
             document.getElementById('modalFolderUpload').value = '';
             document.getElementById('modalFolderUpload').classList.add('hidden');
+            hideModalAlt();
             modalCallback = null;
+        }
+
+        function confirmModalAlt() {
+            const cb = modalAltCallback;
+            if (cb) { closeModal(); cb(); }
+        }
+
+        // 上传重名：让用户选「覆盖原文件（复用原记录）」还是「保留两者（自动重命名）」
+        function showConflictModal(name, newName, onChoose) {
+            hideModalAlt();
+            document.getElementById('modalTitle').textContent = '文件已存在';
+            const mc = document.getElementById('modalContent');
+            mc.innerHTML = '';
+            const box = document.createElement('div');
+            box.style.cssText = 'font-size:13px;line-height:1.8;min-width:300px;';
+            box.appendChild(document.createTextNode('本目录下已存在同名文件：'));
+            const strong = document.createElement('b');
+            strong.textContent = name;
+            box.appendChild(strong);
+            box.appendChild(document.createElement('br'));
+            box.appendChild(document.createTextNode('「覆盖」会替换仓库中的同名文件，并复用原有记录（不新增重复条目）。'));
+            box.appendChild(document.createElement('br'));
+            box.appendChild(document.createTextNode('「保留两者」将另存为：'));
+            const em = document.createElement('b');
+            em.textContent = newName;
+            box.appendChild(em);
+            mc.appendChild(box);
+            mc.classList.remove('hidden');
+            document.getElementById('modalInput').classList.add('hidden');
+            document.getElementById('modalPassword').classList.add('hidden');
+            document.getElementById('modalFile').classList.add('hidden');
+            document.getElementById('modalFolderUpload').classList.add('hidden');
+            document.getElementById('modalOverlay').classList.add('active');
+            document.getElementById('modalConfirmBtn').className = 'modal-btn confirm';
+            document.getElementById('modalConfirmBtn').textContent = '覆盖';
+            const altBtn = document.getElementById('modalAltBtn');
+            altBtn.textContent = '保留两者';
+            altBtn.style.display = '';
+            modalMode = 'confirm';
+            modalAltCallback = () => { onChoose('rename', newName); };
+            modalCallback = () => { onChoose('overwrite'); };
         }
 
         async function confirmModal() {
@@ -3301,6 +3469,15 @@
                 case 'archive': return s('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M12 4v4M10.5 6h3"/>');
                 case 'code': return s('<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/>');
                 default: return s(doc + '<path d="M9 13h6M9 16.5h4"/>');
+            }
+        }
+        // 工具栏 / 右键菜单的操作图标（与文件类型图标同一套 SVG 风格）
+        function actionIconSvg(kind) {
+            const s = (inner) => `<svg class="ms-icon" viewBox="0 0 24 24">${inner}</svg>`;
+            switch (kind) {
+                case 'open': return s('<path d="M4 5h6l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="m10 10 5 3-5 3z"/>');
+                case 'download': return s('<path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14"/>');
+                default: return s('<circle cx="12" cy="12" r="9"/>');
             }
         }
         function getFileIcon(type) {

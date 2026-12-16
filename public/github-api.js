@@ -248,14 +248,16 @@ async function refreshDataCache() {
 // ===== 文件上传（走后端）=====
 // 前端只负责把文件读成 base64，上传和写数据库都由服务器完成
 async function uploadFileToBackend(filename, base64Content, meta, onProgress) {
-    return await apiRequestWithProgress('files', {
+    const payload = {
         name: filename,
         base64: base64Content,
         size: meta.size,
         mime: meta.mime,
         parent_id: meta.parent_id,
         parent_type: meta.parent_type
-    }, onProgress);
+    };
+    if (meta.overwrite_id) payload.overwrite_id = meta.overwrite_id;
+    return await apiRequestWithProgress('files', payload, onProgress);
 }
 
 // ===== 魔搭直传（默认通道）=====
@@ -343,7 +345,8 @@ function gatewayAbort(gateway, ticket, uploadId) {
     });
 }
 
-async function _uploadViaGatewayOnce(file, parent_id, parent_type, ms) {
+async function _uploadViaGatewayOnce(file, parent_id, parent_type, ms, options) {
+    const overwriteId = options && options.overwriteId;
     const uploadId = makeUploadId();
     const total = Math.max(1, Math.ceil(file.size / MS_CHUNK_SIZE));
     const gateway = String(ms.gateway).replace(/\/+$/, '');
@@ -382,16 +385,19 @@ async function _uploadViaGatewayOnce(file, parent_id, parent_type, ms) {
             throw new Error('提交到魔搭失败：' + (detail || ('HTTP ' + fin.status)));
         }
 
-        // 文件已入库，这里只让后端落一条数据库记录
+        // 文件已入库，这里只让后端落一条数据库记录。
+        // overwrite_id：同名覆盖时复用原记录，不再新增一条指向同一物理文件的记录。
         reportUploadProgress(file.size, file.size, file.name, 'assemble');
-        const record = await apiRequest('files/assemble', 'POST', {
+        const assembleBody = {
             path: 'files/' + file.name,
             name: file.name,
             size: file.size,
             mime: file.type,
             parent_id: parent_id,
             parent_type: parent_type
-        });
+        };
+        if (overwriteId) assembleBody.overwrite_id = overwriteId;
+        const record = await apiRequest('files/assemble', 'POST', assembleBody);
 
         reportUploadProgress(file.size, file.size, file.name, 'refresh');
         await refreshDataCache();
@@ -403,15 +409,15 @@ async function _uploadViaGatewayOnce(file, parent_id, parent_type, ms) {
     }
 }
 
-async function uploadFileViaGateway(file, parent_id, parent_type, ms) {
+async function uploadFileViaGateway(file, parent_id, parent_type, ms, options) {
     try {
-        return await _uploadViaGatewayOnce(file, parent_id, parent_type, ms);
+        return await _uploadViaGatewayOnce(file, parent_id, parent_type, ms, options);
     } catch (e) {
         // 票据过期（多半是页面开太久）：强制刷新一张新票据后重试一次
         if (isTicketExpiredError(e)) {
             console.warn('[upload] 票据已过期，刷新后重试:', e.message);
             const fresh = await getUploadTicket(true);
-            if (fresh) return await _uploadViaGatewayOnce(file, parent_id, parent_type, fresh);
+            if (fresh) return await _uploadViaGatewayOnce(file, parent_id, parent_type, fresh, options);
         }
         throw e;
     }
@@ -485,7 +491,8 @@ function reportUploadProgress(done, total, name, phase) {
     }
 }
 
-async function uploadFileInChunks(file, parent_id, parent_type) {
+async function uploadFileInChunks(file, parent_id, parent_type, options) {
+    const overwriteId = options && options.overwriteId;
     const uploadId = makeUploadId();
     const total = Math.max(1, Math.ceil(file.size / CHUNK_RAW_SIZE));
 
@@ -519,7 +526,7 @@ async function uploadFileInChunks(file, parent_id, parent_type) {
         // 所有分片到位，服务器开始合并 + 写 GitHub
         reportUploadProgress(file.size, file.size, file.name, 'assemble');
 
-        const record = await apiRequest('files/assemble', 'POST', {
+        const assembleBody = {
             uploadId,
             name: file.name,
             size: file.size,
@@ -527,7 +534,9 @@ async function uploadFileInChunks(file, parent_id, parent_type) {
             parent_id: parent_id,
             parent_type: parent_type,
             total
-        });
+        };
+        if (overwriteId) assembleBody.overwrite_id = overwriteId;
+        const record = await apiRequest('files/assemble', 'POST', assembleBody);
 
         reportUploadProgress(file.size, file.size, file.name, 'refresh');
 
@@ -624,18 +633,20 @@ const GitHubAPI = {
         return data.files.find(f => f.id === parseInt(id));
     },
 
-    async uploadFile(file, parent_id, parent_type) {
+    async uploadFile(file, parent_id, parent_type, options) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
+        const overwriteId = options && options.overwriteId;
+        const opts = { overwriteId };
 
         // 默认走魔搭直传；后端没配魔搭时回退到原来的通道
         const ms = await getUploadTicket();
         if (ms) {
-            return await uploadFileViaGateway(file, parent_id, parent_type, ms);
+            return await uploadFileViaGateway(file, parent_id, parent_type, ms, opts);
         }
 
         // 大文件走分片：绕过 Netlify 6MB 的请求体上限
         if (file.size > SINGLE_UPLOAD_MAX) {
-            return await uploadFileInChunks(file, parent_id, parent_type);
+            return await uploadFileInChunks(file, parent_id, parent_type, opts);
         }
 
         // 读取文件为 base64
@@ -649,7 +660,8 @@ const GitHubAPI = {
             size: file.size,
             mime: file.type,
             parent_id: parent_id,
-            parent_type: parent_type
+            parent_type: parent_type,
+            overwrite_id: overwriteId
         }, (loaded, xferTotal) => {
             const ratio = xferTotal > 0 ? (loaded / xferTotal) : 0;
             reportUploadProgress(Math.round(file.size * ratio), file.size, file.name, 'upload');

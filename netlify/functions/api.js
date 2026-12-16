@@ -177,15 +177,17 @@ function filePathOf(record) {
     return pathFromUrl(record && record.url, record && record.name);
 }
 
-// 服务端调用创空间（删除/复制/移动），密钥只在这边
+// 服务端调用创空间（删除/复制/移动），密钥只在服务端。
+// 新站点没有单独配 GATEWAY_UPLOAD_KEY，所以同时带上短期票据（?ticket=）：
+// 网关的 /delete、/copy、/move 也接受票据校验；配了 key 就两个都带，兼容旧版网关。
 async function gateway(path, body) {
     if (!USE_MODELSCOPE) throw new Error('未配置魔搭网关');
-    const res = await fetch(MS_GATEWAY + path, {
+    const sep = path.includes('?') ? '&' : '?';
+    const headers = { 'Content-Type': 'application/json' };
+    if (MS_UPLOAD_KEY) headers['X-Upload-Key'] = MS_UPLOAD_KEY;
+    const res = await fetch(MS_GATEWAY + path + sep + 'ticket=' + encodeURIComponent(makeTicket()), {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Upload-Key': MS_UPLOAD_KEY
-        },
+        headers,
         body: JSON.stringify(body || {})
     });
     const text = await res.text();
@@ -473,6 +475,32 @@ async function handleAssemble(body) {
     await putFile(filePath, merged.toString('base64'), `Upload ${clean}`);
 
     const { data, sha } = await loadDb();
+    const overwriteId = body.overwrite_id !== undefined && body.overwrite_id !== null && body.overwrite_id !== ''
+        ? parseInt(body.overwrite_id) : null;
+    if (overwriteId !== null && !isNaN(overwriteId)) {
+        const oi = data.files.findIndex(f => f.id === overwriteId);
+        if (oi >= 0) {
+            const updated = Object.assign({}, data.files[oi], {
+                name,
+                original_name: name,
+                url: getDownloadUrl(filePath),
+                size: merged.length,
+                type: mime || data.files[oi].type || '',
+                parent_id: parseInt(parent_id),
+                parent_type: parent_type,
+                updated_at: new Date().toISOString()
+            });
+            data.files[oi] = updated;
+            await saveDb(data, sha);
+            await Promise.all(
+                Array.from({ length: total }, (_, i) =>
+                    deleteFileAt(chunkFilePath(uploadId, i)).catch(() => {})
+                )
+            );
+            await deleteFileAt(pendingPath(uploadId)).catch(() => {});
+            return updated;
+        }
+    }
     const record = {
         id: data.nextId.file++,
         name,
@@ -500,9 +528,10 @@ async function handleAssemble(body) {
 
 // ---------- 业务逻辑 ----------
 
-// 魔搭模式下的「上传完成」：创空间已经写好文件，这里落库
+// 魔搭模式下的「上传完成」：创空间已经写好文件，这里落库。
+// 传了 overwrite_id 就复用原记录（同名覆盖上传），否则新增一条。
 async function recordModelScopeFile(body) {
-    const { name, size, mime, parent_id, parent_type } = body;
+    const { name, size, mime, parent_id, parent_type, overwrite_id } = body;
     const clean = safeName(name);
     if (!clean) throw new Error('文件名不合法');
 
@@ -510,6 +539,31 @@ async function recordModelScopeFile(body) {
     if (!filePath) throw new Error('路径不合法');
 
     const { data, sha } = await loadDb();
+
+    const overwriteId = overwrite_id !== undefined && overwrite_id !== null && overwrite_id !== ''
+        ? parseInt(overwrite_id) : null;
+    if (overwriteId !== null && !isNaN(overwriteId)) {
+        const idx = data.files.findIndex(f => f.id === overwriteId);
+        if (idx >= 0) {
+            const old = data.files[idx];
+            const updated = Object.assign({}, old, {
+                name,
+                original_name: name,
+                path: filePath,
+                url: getDownloadUrl(filePath),
+                size: parseInt(size) || 0,
+                type: mime || old.type || '',
+                parent_id: parent_id !== undefined ? parseInt(parent_id) : old.parent_id,
+                parent_type: parent_type || old.parent_type,
+                updated_at: new Date().toISOString()
+            });
+            data.files[idx] = updated;
+            await saveDb(data, sha);
+            return updated;
+        }
+        // 原记录已被删掉：退回普通新增，避免覆盖动作把上传结果丢掉
+    }
+
     const record = {
         id: data.nextId.file++,
         name,
@@ -582,6 +636,27 @@ async function handleCreate(type, body) {
         };
         if (fileSha) putPayload.sha = fileSha;
         await gh(`/contents/${encoded}`, 'PUT', putPayload);
+
+        const overwriteId = body.overwrite_id !== undefined && body.overwrite_id !== null && body.overwrite_id !== ''
+            ? parseInt(body.overwrite_id) : null;
+        if (overwriteId !== null && !isNaN(overwriteId)) {
+            const oi = data.files.findIndex(f => f.id === overwriteId);
+            if (oi >= 0) {
+                const updated = Object.assign({}, data.files[oi], {
+                    name,
+                    original_name: name,
+                    url: getDownloadUrl(filePath),
+                    size: size || 0,
+                    type: mime || data.files[oi].type || '',
+                    parent_id: parseInt(parent_id),
+                    parent_type: parent_type,
+                    updated_at: new Date().toISOString()
+                });
+                data.files[oi] = updated;
+                await saveDb(data, sha);
+                return updated;
+            }
+        }
 
         const record = {
             id: data.nextId.file++,
@@ -668,8 +743,8 @@ async function handleDelete(type, id) {
         data.folders = data.folders.filter(f => f.project_id !== nid);
         data.projects = data.projects.filter(p => p.id !== nid);
         await saveDb(data, sha);
-        await purgeBlobs(removed);
-        return { message: '项目已删除' };
+        const purgeErrors = await purgeBlobs(removed);
+        return { message: '项目已删除', purgeErrors };
     }
 
     if (type === 'folder') {
@@ -686,8 +761,8 @@ async function handleDelete(type, id) {
         data.files = data.files.filter(f => !(f.parent_type === 'folder' && all.includes(f.parent_id)));
         data.folders = data.folders.filter(f => !all.includes(f.id));
         await saveDb(data, sha);
-        await purgeBlobs(removed);
-        return { message: '文件夹已删除' };
+        const purgeErrors = await purgeBlobs(removed);
+        return { message: '文件夹已删除', purgeErrors };
     }
 
     if (type === 'file') {
@@ -695,17 +770,17 @@ async function handleDelete(type, id) {
         removed.push(...gone);
         data.files = data.files.filter(f => f.id !== nid);
         await saveDb(data, sha);
-        await purgeBlobs(removed);
-        return { message: '文件已删除' };
+        const purgeErrors = await purgeBlobs(removed);
+        return { message: '文件已删除', purgeErrors };
     }
 
     throw new Error('未知的删除类型: ' + type);
 }
 
-// 删除魔搭仓库里的实体文件。失败只记日志：数据库记录已经删了，
-// 不该因为存储侧一次网络抖动就让用户以为没删成功（残留能靠后台清理）。
+// 删除魔搭仓库里的实体文件。记录已经删了，物理文件删不掉不该让整个删除失败，
+// 但会把错误返回给前端做提示（残留能靠后台清理）。
 async function purgeBlobs(records) {
-    if (!USE_MODELSCOPE || !records || !records.length) return;
+    if (!USE_MODELSCOPE || !records || !records.length) return [];
     // 同一条物理文件可能被多个记录共用（复制出来的副本），先去重
     const seen = new Set();
     const paths = [];
@@ -715,21 +790,25 @@ async function purgeBlobs(records) {
         seen.add(p);
         paths.push(p);
     }
-    if (!paths.length) return;
+    if (!paths.length) return [];
 
     // 其它记录还在引用同一路径的，不能删
     const { data } = await loadDb();
     const stillUsed = new Set(data.files.map(filePathOf));
     const deletable = paths.filter(p => !stillUsed.has(p));
-    if (!deletable.length) return;
+    if (!deletable.length) return [];
 
+    const errors = [];
     for (let i = 0; i < deletable.length; i += 50) {
+        const chunk = deletable.slice(i, i + 50);
         try {
-            await gateway('/delete', { paths: deletable.slice(i, i + 50) });
+            await gateway('/delete', { paths: chunk });
         } catch (e) {
-            console.error('[api] 删除魔搭文件失败:', e.message, deletable.slice(i, i + 50));
+            console.error('[api] 删除魔搭文件失败:', e.message, chunk);
+            errors.push(e.message || '网关删除失败');
         }
     }
+    return errors;
 }
 
 // 复制：只复制数据库记录，实体文件与原件共用同一个 blob，

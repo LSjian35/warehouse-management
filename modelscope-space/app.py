@@ -10,9 +10,9 @@ upload-gateway —— 浏览器分片 → 魔搭模型仓库 的搬运工
   ALLOWED_ORIGINS         逗号分隔的允许来源，例如 https://lsjian.dpdns.org
 
 鉴权：
-  - 浏览器端点（/chunk、/finalize、/abort）接受 X-Ticket 或 X-Upload-Key；
-    票据由 Netlify 用 GATEWAY_SECRET 签发，这里校验签名与过期时间。
-  - 服务端端点（/delete、/copy、/move）只接受 X-Upload-Key。
+  - /chunk、/finalize、/abort、/probe 接受 X-Upload-Key 或短期票据（X-Ticket / X-Studio-Token / ?ticket=）。
+  - /delete、/copy、/move 同样接受服务端密钥或短期票据（票据由 Netlify 用 GATEWAY_SECRET 签发）。
+    票据只有 1 小时有效期，仅用于网函数内部互调，比长期共享密钥更安全。
 
 对外接口：
   GET  /                              服务状态
@@ -290,8 +290,14 @@ class OpsBody(BaseModel):
 
 
 @app.post("/delete")
-def delete_files(body: OpsBody, x_upload_key: str | None = Header(default=None)):
-    need_key(x_upload_key)
+def delete_files(
+    body: OpsBody,
+    x_upload_key: str | None = Header(default=None),
+    x_ticket: str | None = Header(default=None),
+    x_studio_token: str | None = Header(default=None),
+    q_ticket: str | None = Query(default=None, alias="ticket"),
+):
+    allow(x_upload_key, x_ticket, x_studio_token, q_ticket)
     paths = [safe_path(p) for p in (body.paths or [])]
     if not paths:
         return {"ok": True, "deleted": 0}
@@ -318,8 +324,14 @@ def _fetch(path: str) -> bytes:
 
 
 @app.post("/copy")
-def copy_file(body: OpsBody, x_upload_key: str | None = Header(default=None)):
-    need_key(x_upload_key)
+def copy_file(
+    body: OpsBody,
+    x_upload_key: str | None = Header(default=None),
+    x_ticket: str | None = Header(default=None),
+    x_studio_token: str | None = Header(default=None),
+    q_ticket: str | None = Query(default=None, alias="ticket"),
+):
+    allow(x_upload_key, x_ticket, x_studio_token, q_ticket)
     src, dst = safe_path(body.from_path or ""), safe_path(body.to_path or "")
     data = _fetch(src)
     run_with_deadline(
@@ -338,8 +350,14 @@ def copy_file(body: OpsBody, x_upload_key: str | None = Header(default=None)):
 
 
 @app.post("/move")
-def move_file(body: OpsBody, x_upload_key: str | None = Header(default=None)):
-    need_key(x_upload_key)
+def move_file(
+    body: OpsBody,
+    x_upload_key: str | None = Header(default=None),
+    x_ticket: str | None = Header(default=None),
+    x_studio_token: str | None = Header(default=None),
+    q_ticket: str | None = Query(default=None, alias="ticket"),
+):
+    allow(x_upload_key, x_ticket, x_studio_token, q_ticket)
     src, dst = safe_path(body.from_path or ""), safe_path(body.to_path or "")
     data = _fetch(src)
     run_with_deadline(
