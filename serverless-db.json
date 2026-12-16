@@ -88,6 +88,13 @@
       "project_id": 3,
       "parent_folder_id": 395,
       "created_at": "2026-12-16T07:26:58.668Z"
+    },
+    {
+      "id": 400,
+      "name": "http-logs",
+      "project_id": 3,
+      "parent_folder_id": 396,
+      "created_at": "2026-12-16T07:27:00.819Z"
     }
   ],
   "files": [
@@ -357,7 +364,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 400,
+    "folder": 401,
     "file": 76
   }
 }
