@@ -81,11 +81,23 @@
       "parent_id": 3,
       "parent_type": "folder",
       "created_at": "2026-12-16T05:09:16.797Z"
+    },
+    {
+      "id": 36,
+      "name": "king.png",
+      "original_name": "king.png",
+      "path": "files/king.png",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/king.png",
+      "size": 1276,
+      "type": "image/png",
+      "parent_id": 5,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:09:34.935Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 6,
-    "file": 36
+    "file": 37
   }
 }
