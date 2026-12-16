@@ -41,32 +41,11 @@
       "created_at": "2026-12-16T05:10:51.644Z"
     },
     {
-      "id": 7,
-      "name": "PCL",
-      "project_id": 3,
-      "parent_folder_id": 3,
-      "created_at": "2026-12-16T06:38:18.465Z"
-    },
-    {
       "id": 8,
       "name": "PCL",
       "project_id": 3,
       "parent_folder_id": 3,
       "created_at": "2026-12-16T06:38:19.619Z"
-    },
-    {
-      "id": 9,
-      "name": "PCL",
-      "project_id": 3,
-      "parent_folder_id": 7,
-      "created_at": "2026-12-16T06:38:21.173Z"
-    },
-    {
-      "id": 10,
-      "name": "Log",
-      "project_id": 3,
-      "parent_folder_id": 7,
-      "created_at": "2026-12-16T06:38:23.305Z"
     },
     {
       "id": 11,
@@ -293,66 +272,6 @@
       "created_at": "2026-12-16T05:11:46.710Z"
     },
     {
-      "id": 52,
-      "name": "config.v1.yml",
-      "original_name": "config.v1.yml",
-      "path": "files/config.v1.yml",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/config.v1.yml",
-      "size": 376,
-      "type": "",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:38:28.864Z"
-    },
-    {
-      "id": 53,
-      "name": "config.v1.yml.bak",
-      "original_name": "config.v1.yml.bak",
-      "path": "files/config.v1.yml.bak",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/config.v1.yml.bak",
-      "size": 275,
-      "type": "",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:38:33.506Z"
-    },
-    {
-      "id": 54,
-      "name": "gray.json",
-      "original_name": "gray.json",
-      "path": "files/gray.json",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/gray.json",
-      "size": 1286,
-      "type": "application/json",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:38:37.307Z"
-    },
-    {
-      "id": 55,
-      "name": "JavaWrapper.jar",
-      "original_name": "JavaWrapper.jar",
-      "path": "files/JavaWrapper.jar",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/JavaWrapper.jar",
-      "size": 16345,
-      "type": "",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:38:40.717Z"
-    },
-    {
-      "id": 56,
-      "name": "LatestLaunch.bat",
-      "original_name": "LatestLaunch.bat",
-      "path": "files/LatestLaunch.bat",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/LatestLaunch.bat",
-      "size": 10533,
-      "type": "",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:38:44.662Z"
-    },
-    {
       "id": 57,
       "name": "libjlw-x86_64-1.4.3.dll",
       "original_name": "libjlw-x86_64-1.4.3.dll",
@@ -363,30 +282,6 @@
       "parent_id": 8,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:38:48.151Z"
-    },
-    {
-      "id": 58,
-      "name": "libjlw-x86_64-1.4.3.dll",
-      "original_name": "libjlw-x86_64-1.4.3.dll",
-      "path": "files/libjlw-x86_64-1.4.3.dll",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/libjlw-x86_64-1.4.3.dll",
-      "size": 7168,
-      "type": "application/x-msdownload",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:38:49.482Z"
-    },
-    {
-      "id": 59,
-      "name": "libjlw-x86_64-1.4.4.dll",
-      "original_name": "libjlw-x86_64-1.4.4.dll",
-      "path": "files/libjlw-x86_64-1.4.4.dll",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/libjlw-x86_64-1.4.4.dll",
-      "size": 7168,
-      "type": "application/x-msdownload",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:38:52.662Z"
     },
     {
       "id": 60,
@@ -401,18 +296,6 @@
       "created_at": "2026-12-16T06:38:58.052Z"
     },
     {
-      "id": 61,
-      "name": "libwebp.dll",
-      "original_name": "libwebp.dll",
-      "path": "files/libwebp.dll",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/libwebp.dll",
-      "size": 457728,
-      "type": "application/x-msdownload",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:01.905Z"
-    },
-    {
       "id": 62,
       "name": "Log1.txt",
       "original_name": "Log1.txt",
@@ -423,30 +306,6 @@
       "parent_id": 8,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:39:05.030Z"
-    },
-    {
-      "id": 63,
-      "name": "Log1.txt",
-      "original_name": "Log1.txt",
-      "path": "files/Log1.txt",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log1.txt",
-      "size": 24877,
-      "type": "text/plain",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:06.035Z"
-    },
-    {
-      "id": 64,
-      "name": "Log2.txt",
-      "original_name": "Log2.txt",
-      "path": "files/Log2.txt",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log2.txt",
-      "size": 22125,
-      "type": "text/plain",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:09.326Z"
     },
     {
       "id": 65,
@@ -461,42 +320,6 @@
       "created_at": "2026-12-16T06:39:12.774Z"
     },
     {
-      "id": 66,
-      "name": "Log3.txt",
-      "original_name": "Log3.txt",
-      "path": "files/Log3.txt",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log3.txt",
-      "size": 18700,
-      "type": "text/plain",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:13.551Z"
-    },
-    {
-      "id": 67,
-      "name": "Log4.txt",
-      "original_name": "Log4.txt",
-      "path": "files/Log4.txt",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log4.txt",
-      "size": 47290,
-      "type": "text/plain",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:17.824Z"
-    },
-    {
-      "id": 68,
-      "name": "Log5.txt",
-      "original_name": "Log5.txt",
-      "path": "files/Log5.txt",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log5.txt",
-      "size": 26591,
-      "type": "text/plain",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:21.781Z"
-    },
-    {
       "id": 69,
       "name": "LUA.jar",
       "original_name": "LUA.jar",
@@ -507,78 +330,6 @@
       "parent_id": 8,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:39:24.984Z"
-    },
-    {
-      "id": 70,
-      "name": "LUA.jar",
-      "original_name": "LUA.jar",
-      "path": "files/LUA.jar",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/LUA.jar",
-      "size": 9821,
-      "type": "",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:26.334Z"
-    },
-    {
-      "id": 71,
-      "name": "Setup.ini",
-      "original_name": "Setup.ini",
-      "path": "files/Setup.ini",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Setup.ini",
-      "size": 287,
-      "type": "",
-      "parent_id": 7,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:29.877Z"
-    },
-    {
-      "id": 72,
-      "name": "Log1.txt",
-      "original_name": "Log1.txt",
-      "path": "files/Log1.txt",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log1.txt",
-      "size": 135,
-      "type": "text/plain",
-      "parent_id": 9,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:34.255Z"
-    },
-    {
-      "id": 73,
-      "name": "Log2.txt",
-      "original_name": "Log2.txt",
-      "path": "files/Log2.txt",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log2.txt",
-      "size": 135,
-      "type": "text/plain",
-      "parent_id": 9,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:38.760Z"
-    },
-    {
-      "id": 74,
-      "name": "LastPending.log",
-      "original_name": "LastPending.log",
-      "path": "files/LastPending.log",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/LastPending.log",
-      "size": 2237,
-      "type": "",
-      "parent_id": 10,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:42.792Z"
-    },
-    {
-      "id": 75,
-      "name": "Launch-2026-2-23-163946038.log",
-      "original_name": "Launch-2026-2-23-163946038.log",
-      "path": "files/Launch-2026-2-23-163946038.log",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Launch-2026-2-23-163946038.log",
-      "size": 55025,
-      "type": "",
-      "parent_id": 10,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T06:39:47.729Z"
     }
   ],
   "nextId": {
