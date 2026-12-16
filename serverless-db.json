@@ -558,11 +558,23 @@
       "parent_id": 411,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:57:34.934Z"
+    },
+    {
+      "id": 89,
+      "name": "26.3-Fabric.jar",
+      "original_name": "26.3-Fabric.jar",
+      "path": "files/26.3-Fabric.jar",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/26.3-Fabric.jar",
+      "size": 41483720,
+      "type": "",
+      "parent_id": 405,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:58:11.789Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 414,
-    "file": 89
+    "file": 90
   }
 }
