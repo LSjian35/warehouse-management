@@ -546,11 +546,23 @@
       "parent_id": 407,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:57:33.957Z"
+    },
+    {
+      "id": 88,
+      "name": "config.json",
+      "original_name": "config.json",
+      "path": "files/config.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/config.json",
+      "size": 242,
+      "type": "application/json",
+      "parent_id": 411,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:57:34.934Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 414,
-    "file": 88
+    "file": 89
   }
 }
