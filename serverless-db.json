@@ -519,11 +519,23 @@
       "parent_id": 7,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:39:26.334Z"
+    },
+    {
+      "id": 71,
+      "name": "Setup.ini",
+      "original_name": "Setup.ini",
+      "path": "files/Setup.ini",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Setup.ini",
+      "size": 287,
+      "type": "",
+      "parent_id": 8,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T06:39:29.346Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 12,
-    "file": 71
+    "file": 72
   }
 }
