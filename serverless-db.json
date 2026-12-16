@@ -599,6 +599,13 @@
       "project_id": 3,
       "parent_folder_id": 103,
       "created_at": "2026-12-16T06:47:28.701Z"
+    },
+    {
+      "id": 111,
+      "name": "ec",
+      "project_id": 3,
+      "parent_folder_id": 67,
+      "created_at": "2026-12-16T06:47:31.279Z"
     }
   ],
   "files": [
@@ -880,7 +887,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 111,
+    "folder": 112,
     "file": 76
   }
 }
