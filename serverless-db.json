@@ -196,17 +196,17 @@
     },
     {
       "id": 427,
-      "name": "libraries",
+      "name": "1.0.2",
       "project_id": 3,
-      "parent_folder_id": 395,
-      "created_at": "2026-12-16T07:59:47.562Z"
+      "parent_folder_id": 425,
+      "created_at": "2026-12-16T07:59:47.723Z"
     },
     {
       "id": 428,
       "name": "1.1",
       "project_id": 3,
       "parent_folder_id": 425,
-      "created_at": "2026-12-16T07:59:49.162Z"
+      "created_at": "2026-12-16T07:59:51.199Z"
     }
   ],
   "files": [
