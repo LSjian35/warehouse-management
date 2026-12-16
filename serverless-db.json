@@ -130,6 +130,13 @@
       "project_id": 3,
       "parent_folder_id": 409,
       "created_at": "2026-12-16T07:56:43.585Z"
+    },
+    {
+      "id": 413,
+      "name": "mods",
+      "project_id": 3,
+      "parent_folder_id": 409,
+      "created_at": "2026-12-16T07:56:45.696Z"
     }
   ],
   "files": [
@@ -483,7 +490,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 413,
+    "folder": 414,
     "file": 83
   }
 }
