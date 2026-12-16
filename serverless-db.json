@@ -666,11 +666,23 @@
       "parent_id": 410,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:58:33.186Z"
+    },
+    {
+      "id": 98,
+      "name": "fabric-api-0.169.0+26.3.jar",
+      "original_name": "fabric-api-0.169.0+26.3.jar",
+      "path": "files/fabric-api-0.169.0+26.3.jar",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/fabric-api-0.169.0%2B26.3.jar",
+      "size": 1830910,
+      "type": "",
+      "parent_id": 413,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:58:35.525Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 414,
-    "file": 98
+    "file": 99
   }
 }
