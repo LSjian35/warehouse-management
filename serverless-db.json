@@ -2398,6 +2398,13 @@
       "project_id": 3,
       "parent_folder_id": 67,
       "created_at": "2026-12-16T07:02:00.371Z"
+    },
+    {
+      "id": 368,
+      "name": "ee",
+      "project_id": 3,
+      "parent_folder_id": 67,
+      "created_at": "2026-12-16T07:02:03.202Z"
     }
   ],
   "files": [
@@ -2679,7 +2686,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 368,
+    "folder": 369,
     "file": 76
   }
 }
