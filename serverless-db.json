@@ -25,6 +25,13 @@
       "project_id": 3,
       "parent_folder_id": null,
       "created_at": "2026-12-16T02:23:36.307Z"
+    },
+    {
+      "id": 5,
+      "name": "skin",
+      "project_id": 3,
+      "parent_folder_id": 3,
+      "created_at": "2026-12-16T05:09:29.793Z"
     }
   ],
   "files": [
@@ -78,7 +85,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 5,
+    "folder": 6,
     "file": 36
   }
 }
