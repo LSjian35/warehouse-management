@@ -315,11 +315,23 @@
       "parent_id": 7,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:38:33.506Z"
+    },
+    {
+      "id": 54,
+      "name": "gray.json",
+      "original_name": "gray.json",
+      "path": "files/gray.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/gray.json",
+      "size": 1286,
+      "type": "application/json",
+      "parent_id": 8,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T06:38:36.688Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 12,
-    "file": 54
+    "file": 55
   }
 }
