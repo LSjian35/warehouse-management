@@ -55,11 +55,25 @@
       "created_at": "2026-12-16T06:38:24.876Z"
     },
     {
+      "id": 12,
+      "name": ".minecraft",
+      "project_id": 3,
+      "parent_folder_id": 3,
+      "created_at": "2026-12-16T06:44:19.214Z"
+    },
+    {
       "id": 34,
       "name": "fc",
       "project_id": 3,
       "parent_folder_id": 13,
       "created_at": "2026-12-16T06:44:57.840Z"
+    },
+    {
+      "id": 35,
+      "name": "fb",
+      "project_id": 3,
+      "parent_folder_id": 13,
+      "created_at": "2026-12-16T06:45:01.093Z"
     }
   ],
   "files": [
@@ -341,7 +355,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 35,
+    "folder": 36,
     "file": 76
   }
 }
