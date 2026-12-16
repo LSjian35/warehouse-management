@@ -62,39 +62,11 @@
       "created_at": "2026-12-16T07:26:49.588Z"
     },
     {
-      "id": 403,
-      "name": "versions",
-      "project_id": 3,
-      "parent_folder_id": 395,
-      "created_at": "2026-12-16T07:56:27.605Z"
-    },
-    {
-      "id": 404,
-      "name": "26.3",
-      "project_id": 3,
-      "parent_folder_id": 403,
-      "created_at": "2026-12-16T07:56:29.956Z"
-    },
-    {
-      "id": 405,
-      "name": "26.3-Fabric",
-      "project_id": 3,
-      "parent_folder_id": 403,
-      "created_at": "2026-12-16T07:56:32.094Z"
-    },
-    {
       "id": 406,
       "name": "versions",
       "project_id": 3,
       "parent_folder_id": 395,
       "created_at": "2026-12-16T07:56:33.982Z"
-    },
-    {
-      "id": 407,
-      "name": "PCL Linking",
-      "project_id": 3,
-      "parent_folder_id": 404,
-      "created_at": "2026-12-16T07:56:35.035Z"
     },
     {
       "id": 408,
@@ -109,13 +81,6 @@
       "project_id": 3,
       "parent_folder_id": 406,
       "created_at": "2026-12-16T07:56:38.243Z"
-    },
-    {
-      "id": 410,
-      "name": "mods",
-      "project_id": 3,
-      "parent_folder_id": 405,
-      "created_at": "2026-12-16T07:56:39.718Z"
     },
     {
       "id": 411,
@@ -476,18 +441,6 @@
       "created_at": "2026-12-16T07:56:13.506Z"
     },
     {
-      "id": 82,
-      "name": "26.3.json",
-      "original_name": "26.3.json",
-      "path": "files/26.3.json",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/26.3.json",
-      "size": 64504,
-      "type": "application/json",
-      "parent_id": 404,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T07:56:44.709Z"
-    },
-    {
       "id": 83,
       "name": "26.3.json",
       "original_name": "26.3.json",
@@ -498,18 +451,6 @@
       "parent_id": 408,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:56:50.543Z"
-    },
-    {
-      "id": 84,
-      "name": "26.3.jar",
-      "original_name": "26.3.jar",
-      "path": "files/26.3.jar",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/26.3.jar",
-      "size": 41483720,
-      "type": "",
-      "parent_id": 404,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T07:57:25.574Z"
     },
     {
       "id": 85,
@@ -536,18 +477,6 @@
       "created_at": "2026-12-16T07:57:30.288Z"
     },
     {
-      "id": 87,
-      "name": "config.json",
-      "original_name": "config.json",
-      "path": "files/config.json",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/config.json",
-      "size": 242,
-      "type": "application/json",
-      "parent_id": 407,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T07:57:33.957Z"
-    },
-    {
       "id": 88,
       "name": "config.json",
       "original_name": "config.json",
@@ -560,18 +489,6 @@
       "created_at": "2026-12-16T07:57:34.934Z"
     },
     {
-      "id": 89,
-      "name": "26.3-Fabric.jar",
-      "original_name": "26.3-Fabric.jar",
-      "path": "files/26.3-Fabric.jar",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/26.3-Fabric.jar",
-      "size": 41483720,
-      "type": "",
-      "parent_id": 405,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T07:58:11.789Z"
-    },
-    {
       "id": 90,
       "name": "26.3-Fabric.jar",
       "original_name": "26.3-Fabric.jar",
@@ -582,18 +499,6 @@
       "parent_id": 409,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:58:15.268Z"
-    },
-    {
-      "id": 91,
-      "name": "26.3-Fabric.json",
-      "original_name": "26.3-Fabric.json",
-      "path": "files/26.3-Fabric.json",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/26.3-Fabric.json",
-      "size": 67538,
-      "type": "application/json",
-      "parent_id": 405,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T07:58:17.502Z"
     },
     {
       "id": 92,
@@ -654,18 +559,6 @@
       "parent_id": 412,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:58:27.986Z"
-    },
-    {
-      "id": 97,
-      "name": "fabric-api-0.169.0+26.3.jar",
-      "original_name": "fabric-api-0.169.0+26.3.jar",
-      "path": "files/fabric-api-0.169.0+26.3.jar",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/fabric-api-0.169.0%2B26.3.jar",
-      "size": 1830910,
-      "type": "",
-      "parent_id": 410,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T07:58:33.186Z"
     },
     {
       "id": 98,
