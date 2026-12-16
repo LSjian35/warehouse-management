@@ -385,11 +385,23 @@
       "parent_id": 395,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:55:59.529Z"
+    },
+    {
+      "id": 81,
+      "name": "launcher_profiles.json",
+      "original_name": "launcher_profiles.json",
+      "path": "files/launcher_profiles.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/launcher_profiles.json",
+      "size": 345,
+      "type": "application/json",
+      "parent_id": 395,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:56:13.506Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 403,
-    "file": 81
+    "file": 82
   }
 }
