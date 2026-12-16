@@ -1418,6 +1418,13 @@
       "project_id": 3,
       "parent_folder_id": 67,
       "created_at": "2026-12-16T06:51:56.546Z"
+    },
+    {
+      "id": 228,
+      "name": "7a",
+      "project_id": 3,
+      "parent_folder_id": 67,
+      "created_at": "2026-12-16T06:51:58.768Z"
     }
   ],
   "files": [
@@ -1699,7 +1706,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 228,
+    "folder": 229,
     "file": 76
   }
 }
