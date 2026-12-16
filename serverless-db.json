@@ -303,11 +303,23 @@
       "parent_id": 7,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:38:28.864Z"
+    },
+    {
+      "id": 53,
+      "name": "config.v1.yml.bak",
+      "original_name": "config.v1.yml.bak",
+      "path": "files/config.v1.yml.bak",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/config.v1.yml.bak",
+      "size": 275,
+      "type": "",
+      "parent_id": 8,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T06:38:32.702Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 12,
-    "file": 53
+    "file": 54
   }
 }
