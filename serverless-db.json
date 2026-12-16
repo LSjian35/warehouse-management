@@ -263,6 +263,13 @@
       "project_id": 3,
       "parent_folder_id": 395,
       "created_at": "2026-12-16T08:06:12.666Z"
+    },
+    {
+      "id": 499,
+      "name": ".minecraft",
+      "project_id": 3,
+      "parent_folder_id": 395,
+      "created_at": "2026-12-16T08:06:13.983Z"
     }
   ],
   "files": [
@@ -796,7 +803,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 499,
+    "folder": 500,
     "file": 106
   }
 }
