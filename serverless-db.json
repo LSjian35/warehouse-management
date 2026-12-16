@@ -510,11 +510,23 @@
       "parent_id": 404,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:57:25.574Z"
+    },
+    {
+      "id": 85,
+      "name": "26.3.jar",
+      "original_name": "26.3.jar",
+      "path": "files/26.3.jar",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/26.3.jar",
+      "size": 41483720,
+      "type": "",
+      "parent_id": 408,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:57:27.053Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 414,
-    "file": 85
+    "file": 86
   }
 }
