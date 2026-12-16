@@ -327,11 +327,23 @@
       "parent_id": 7,
       "parent_type": "folder",
       "created_at": "2026-12-16T06:38:37.307Z"
+    },
+    {
+      "id": 55,
+      "name": "JavaWrapper.jar",
+      "original_name": "JavaWrapper.jar",
+      "path": "files/JavaWrapper.jar",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/JavaWrapper.jar",
+      "size": 16345,
+      "type": "",
+      "parent_id": 8,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T06:38:40.473Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 12,
-    "file": 55
+    "file": 56
   }
 }
