@@ -594,11 +594,23 @@
       "parent_id": 405,
       "parent_type": "folder",
       "created_at": "2026-12-16T07:58:17.502Z"
+    },
+    {
+      "id": 92,
+      "name": "26.3-Fabric.json",
+      "original_name": "26.3-Fabric.json",
+      "path": "files/26.3-Fabric.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/26.3-Fabric.json",
+      "size": 67538,
+      "type": "application/json",
+      "parent_id": 409,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T07:58:21.001Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 414,
-    "file": 92
+    "file": 93
   }
 }
