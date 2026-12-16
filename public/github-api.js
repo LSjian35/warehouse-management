@@ -263,18 +263,37 @@ async function uploadFileToBackend(filename, base64Content, meta, onProgress) {
 // 这样既绕开 Netlify 函数 6MB 请求体上限，也不用让文件在 Netlify 中转一遍。
 // 没配魔搭时 /api/upload-ticket 会 404，自动回退到原来的通道。
 const MS_CHUNK_SIZE = 4 * 1024 * 1024;   // 与创空间端保持一致
-let _msTicket = undefined;               // undefined=还没问；null=不支持；对象=可用
+const MS_TICKET_TTL_MS = 60 * 60 * 1000;            // 与后端 TICKET_TTL_MS 保持一致
+const MS_TICKET_REFRESH_MARGIN_MS = 10 * 60 * 1000; // 剩余不足 10 分钟就提前刷新，避免传一半过期
+let _msTicket = undefined;                          // undefined=还没问；null=不支持；对象=可用
+let _msTicketFetchedAt = 0;
 
-async function getUploadTicket() {
-    if (_msTicket !== undefined) return _msTicket;
+// 票据有 1 小时有效期。页面开太久后缓存的票据会过期，必须在临近过期时重新拿，
+// 否则后续上传永远报"票据已过期"。forceRefresh=true 时强制重新签发。
+async function getUploadTicket(forceRefresh) {
+    if (!forceRefresh) {
+        if (_msTicket === null) return null;   // 后端不支持魔搭，别反复请求
+        if (_msTicket !== undefined) {
+            const ttl = (_msTicket && _msTicket.expiresIn) || MS_TICKET_TTL_MS;
+            if (Date.now() - _msTicketFetchedAt < ttl - MS_TICKET_REFRESH_MARGIN_MS) {
+                return _msTicket;
+            }
+        }
+    }
     try {
         const data = await apiRequest('upload-ticket', 'POST', {});
         _msTicket = (data && data.gateway && data.ticket) ? data : null;
+        _msTicketFetchedAt = Date.now();
     } catch (e) {
         console.warn('[upload] 魔搭通道不可用，回退旧通道:', e.message);
         _msTicket = null;
     }
     return _msTicket;
+}
+
+function isTicketExpiredError(e) {
+    const msg = (e && e.message) || '';
+    return /票据.*过期|ticket.*expired|expired/i.test(msg);
 }
 
 function gatewayPutChunk(gateway, ticket, uploadId, index, total, blob, onProgress, attempt) {
@@ -324,7 +343,7 @@ function gatewayAbort(gateway, ticket, uploadId) {
     });
 }
 
-async function uploadFileViaGateway(file, parent_id, parent_type, ms) {
+async function _uploadViaGatewayOnce(file, parent_id, parent_type, ms) {
     const uploadId = makeUploadId();
     const total = Math.max(1, Math.ceil(file.size / MS_CHUNK_SIZE));
     const gateway = String(ms.gateway).replace(/\/+$/, '');
@@ -380,6 +399,20 @@ async function uploadFileViaGateway(file, parent_id, parent_type, ms) {
     } catch (e) {
         // 中途失败：让创空间把这次上传的临时分片删掉
         try { await gatewayAbort(gateway, ms.ticket, uploadId); } catch (ignored) { /* ignore */ }
+        throw e;
+    }
+}
+
+async function uploadFileViaGateway(file, parent_id, parent_type, ms) {
+    try {
+        return await _uploadViaGatewayOnce(file, parent_id, parent_type, ms);
+    } catch (e) {
+        // 票据过期（多半是页面开太久）：强制刷新一张新票据后重试一次
+        if (isTicketExpiredError(e)) {
+            console.warn('[upload] 票据已过期，刷新后重试:', e.message);
+            const fresh = await getUploadTicket(true);
+            if (fresh) return await _uploadViaGatewayOnce(file, parent_id, parent_type, fresh);
+        }
         throw e;
     }
 }
