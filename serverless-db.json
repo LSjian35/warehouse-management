@@ -55,13 +55,6 @@
       "created_at": "2026-12-16T06:38:24.876Z"
     },
     {
-      "id": 12,
-      "name": ".minecraft",
-      "project_id": 3,
-      "parent_folder_id": 3,
-      "created_at": "2026-12-16T06:44:19.214Z"
-    },
-    {
       "id": 34,
       "name": "fc",
       "project_id": 3,
