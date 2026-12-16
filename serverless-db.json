@@ -93,11 +93,23 @@
       "parent_id": 5,
       "parent_type": "folder",
       "created_at": "2026-12-16T05:09:34.935Z"
+    },
+    {
+      "id": 37,
+      "name": "红宅男.png",
+      "original_name": "红宅男.png",
+      "path": "files/红宅男.png",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/%E7%BA%A2%E5%AE%85%E7%94%B7.png",
+      "size": 1060,
+      "type": "image/png",
+      "parent_id": 5,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:09:39.389Z"
     }
   ],
   "nextId": {
     "project": 4,
     "folder": 6,
-    "file": 37
+    "file": 38
   }
 }
