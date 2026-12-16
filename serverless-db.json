@@ -58,8 +58,15 @@
       "id": 9,
       "name": "PCL",
       "project_id": 3,
-      "parent_folder_id": 8,
-      "created_at": "2026-12-16T06:38:21.675Z"
+      "parent_folder_id": 7,
+      "created_at": "2026-12-16T06:38:21.173Z"
+    },
+    {
+      "id": 10,
+      "name": "Log",
+      "project_id": 3,
+      "parent_folder_id": 7,
+      "created_at": "2026-12-16T06:38:23.305Z"
     }
   ],
   "files": [
@@ -281,7 +288,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 10,
+    "folder": 11,
     "file": 52
   }
 }
