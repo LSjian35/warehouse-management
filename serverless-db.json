@@ -298,6 +298,13 @@
       "project_id": 3,
       "parent_folder_id": 425,
       "created_at": "2026-12-16T08:00:19.164Z"
+    },
+    {
+      "id": 442,
+      "name": "2.17.0",
+      "project_id": 3,
+      "parent_folder_id": 425,
+      "created_at": "2026-12-16T08:00:21.580Z"
     }
   ],
   "files": [
@@ -779,23 +786,11 @@
       "parent_id": 437,
       "parent_type": "folder",
       "created_at": "2026-12-16T08:00:15.298Z"
-    },
-    {
-      "id": 100,
-      "name": "2026-04-03T11_37_59.127711200Z.har.gz",
-      "original_name": "2026-04-03T11_37_59.127711200Z.har.gz",
-      "path": "files/2026-04-03T11_37_59.127711200Z.har.gz",
-      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/2026-04-03T11_37_59.127711200Z.har.gz",
-      "size": 3256,
-      "type": "application/x-gzip",
-      "parent_id": 438,
-      "parent_type": "folder",
-      "created_at": "2026-12-16T08:00:21.322Z"
     }
   ],
   "nextId": {
     "project": 4,
-    "folder": 442,
-    "file": 101
+    "folder": 443,
+    "file": 100
   }
 }
