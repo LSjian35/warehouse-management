@@ -3203,23 +3203,29 @@
         }
 
         // 串行删除：并发 deleteItem 会各自基于旧 db 读-改-写，容易互相覆盖（记录"复活"）。
+        // 批量删除：一次请求交给后端统一提交。
+        // 之前逐条 await 会累积超过函数 10 秒上限，表现成"只删掉了一个"。
         async function deleteSelected() {
             if (!hasWriteAccess() || selectedItems.length === 0) return;
             if (!confirm(`确定要删除选中的 ${selectedItems.length} 个项目吗?`)) return;
             const items = selectedItems.slice();
-            let okCount = 0, failCount = 0;
             showToast(`正在删除 ${items.length} 个项目…`, 'info');
-            for (const item of items) {
-                const ok = await deleteItem(item.type, item.id, true, { refresh: false, silent: true });
-                if (ok) okCount++;
-                else failCount++;
+            try {
+                const result = await GitHubAPI.deleteBatch(items);
+                selectedItems = [];
+                // 当前视图所在的项目/文件夹被删掉了，退回空白状态
+                if (items.some(it => it.type === 'project' && it.id === currentProject)) {
+                    currentProject = null; currentFolder = null; showEmptyState();
+                } else if (items.some(it => it.type === 'folder' && it.id === currentFolder)) {
+                    currentFolder = null;
+                }
+                await loadProjects();
+                if (currentProject) await loadContents();
+                updateStatusBar();
+                showToast(`已删除 ${result.deleted} 个项目`, 'success');
+            } catch (err) {
+                showToast('批量删除失败：' + err.message, 'error');
             }
-            selectedItems = [];
-            if (currentProject) await loadContents();
-            if (items.some(it => it.type === 'project')) await loadProjects();
-            updateStatusBar();
-            if (failCount > 0) showToast(`删除完成：${okCount} 成功，${failCount} 失败`, 'warning');
-            else showToast(`已删除 ${okCount} 个项目`, 'success');
         }
 
         // 真正触发「下载」：<a download> 对同源有效，跨域直链会被忽略 download 属性，

@@ -777,6 +777,57 @@ async function handleDelete(type, id) {
     throw new Error('未知的删除类型: ' + type);
 }
 
+// 批量删除：一次 loadDb + 一次 saveDb，把选中的项目/文件夹/文件在内存里全部剔除。
+// 前端串行 N 次单删会超 10 秒函数上限，只成功头几个；这里合成一次提交。
+async function handleDeleteBatch(items) {
+    const { data, sha } = await loadDb();
+    const removed = [];
+    let deleted = 0;
+
+    const removeProject = (nid) => {
+        const gone = data.files.filter(f => f.parent_id === nid && f.parent_type === 'project');
+        removed.push(...gone);
+        data.files = data.files.filter(f => !(f.parent_id === nid && f.parent_type === 'project'));
+        data.folders = data.folders.filter(f => f.project_id !== nid);
+        data.projects = data.projects.filter(p => p.id !== nid);
+    };
+
+    const removeFolder = (nid) => {
+        const collect = (parentId) => {
+            const ids = [parentId];
+            for (const child of data.folders.filter(f => f.parent_folder_id === parentId)) {
+                ids.push(...collect(child.id));
+            }
+            return ids;
+        };
+        const all = collect(nid);
+        if (!data.folders.some(f => f.id === nid)) return; // 已被父级连带删除
+        removed.push(...data.files.filter(f => f.parent_type === 'folder' && all.includes(f.parent_id)));
+        data.files = data.files.filter(f => !(f.parent_type === 'folder' && all.includes(f.parent_id)));
+        data.folders = data.folders.filter(f => !all.includes(f.id));
+    };
+
+    for (const it of items) {
+        const nid = parseInt(it && it.id);
+        if (!nid) continue;
+        if (it.type === 'project') removeProject(nid);
+        else if (it.type === 'folder') removeFolder(nid);
+        else if (it.type === 'file') {
+            const gone = data.files.filter(f => f.id === nid);
+            if (gone.length) {
+                removed.push(...gone);
+                data.files = data.files.filter(f => f.id !== nid);
+            }
+        }
+        deleted++;
+    }
+
+    await saveDb(data, sha);
+    // 物理文件清理可能较慢，不让它拖垮响应；失败也不影响记录已删除
+    try { await purgeBlobs(removed); } catch (e) { console.error('[api] 批量删除清理物理文件失败:', e.message); }
+    return { message: `已删除 ${deleted} 个项目`, deleted };
+}
+
 // 删除魔搭仓库里的实体文件。记录已经删了，物理文件删不掉不该让整个删除失败，
 // 但会把错误返回给前端做提示（残留能靠后台清理）。
 async function purgeBlobs(records) {
@@ -1062,6 +1113,16 @@ exports.handler = async (event) => {
             const type = segments[0].replace(/s$/, '');
             const body = JSON.parse(event.body || '{}');
             const result = await handlePatch(type, segments[1], body);
+            return json(200, result);
+        }
+
+        // DELETE /api/batch —— 批量删除（一次 db 读写，避免多次 commit 撞 10 秒函数超时）
+        if (method === 'DELETE' && segments[0] === 'batch') {
+            let body = {};
+            try { body = JSON.parse(event.body || '{}'); } catch (e) { return fail(400, '请求体不是合法 JSON'); }
+            const items = Array.isArray(body.items) ? body.items : [];
+            if (!items.length) return fail(400, '没有要删除的项目');
+            const result = await handleDeleteBatch(items);
             return json(200, result);
         }
 

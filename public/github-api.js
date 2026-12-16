@@ -679,6 +679,15 @@ const GitHubAPI = {
         return result;
     },
 
+    // 批量删除：一次请求删多个，后端一次 db 提交搞定。
+    // 逐条删会累积超过函数 10 秒上限，表现成"只删了一个"。
+    async deleteBatch(items) {
+        if (!hasWriteAccess()) throw new Error('需要管理员权限');
+        const result = await apiRequest('batch', 'DELETE', { items });
+        await refreshDataCache();
+        return result;
+    },
+
     async patchFile(id, updates) {
         if (!hasWriteAccess()) throw new Error('需要管理员权限');
         const result = await apiRequest('files/' + id, 'PATCH', updates);
