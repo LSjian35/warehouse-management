@@ -298,6 +298,13 @@
       "project_id": 3,
       "parent_folder_id": 3,
       "created_at": "2026-12-16T06:46:15.657Z"
+    },
+    {
+      "id": 68,
+      "name": "db",
+      "project_id": 3,
+      "parent_folder_id": 13,
+      "created_at": "2026-12-16T06:46:17.133Z"
     }
   ],
   "files": [
@@ -579,7 +586,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 68,
+    "folder": 69,
     "file": 76
   }
 }
