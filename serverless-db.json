@@ -88,6 +88,13 @@
       "project_id": 3,
       "parent_folder_id": 395,
       "created_at": "2026-12-16T07:56:33.982Z"
+    },
+    {
+      "id": 407,
+      "name": "PCL Linking",
+      "project_id": 3,
+      "parent_folder_id": 404,
+      "created_at": "2026-12-16T07:56:35.035Z"
     }
   ],
   "files": [
@@ -429,7 +436,7 @@
   ],
   "nextId": {
     "project": 4,
-    "folder": 407,
+    "folder": 408,
     "file": 82
   }
 }
