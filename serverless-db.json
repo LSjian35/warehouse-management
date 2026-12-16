@@ -25,6 +25,20 @@
       "project_id": 3,
       "parent_folder_id": null,
       "created_at": "2026-12-16T02:23:36.307Z"
+    },
+    {
+      "id": 5,
+      "name": "skin",
+      "project_id": 3,
+      "parent_folder_id": 3,
+      "created_at": "2026-12-16T05:09:29.793Z"
+    },
+    {
+      "id": 6,
+      "name": "PCL Linking",
+      "project_id": 3,
+      "parent_folder_id": 3,
+      "created_at": "2026-12-16T05:10:51.644Z"
     }
   ],
   "files": [
@@ -50,11 +64,203 @@
       "parent_id": null,
       "parent_type": "project",
       "created_at": "2026-12-13T12:20:30.541Z"
+    },
+    {
+      "id": 34,
+      "name": "PCLLK.exe",
+      "original_name": "PCLLK.exe",
+      "path": "files/PCLLK.exe",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/PCLLK.exe",
+      "size": 6506496,
+      "type": "application/x-msdownload",
+      "parent_id": 3,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:08:44.465Z"
+    },
+    {
+      "id": 35,
+      "name": "Plain Craft Launcher 2.exe",
+      "original_name": "Plain Craft Launcher 2.exe",
+      "path": "files/Plain Craft Launcher 2.exe",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Plain%20Craft%20Launcher%202.exe",
+      "size": 3865600,
+      "type": "application/x-msdownload",
+      "parent_id": 3,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:09:16.797Z"
+    },
+    {
+      "id": 36,
+      "name": "king.png",
+      "original_name": "king.png",
+      "path": "files/king.png",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/king.png",
+      "size": 1276,
+      "type": "image/png",
+      "parent_id": 5,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:09:34.935Z"
+    },
+    {
+      "id": 37,
+      "name": "红宅男.png",
+      "original_name": "红宅男.png",
+      "path": "files/红宅男.png",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/%E7%BA%A2%E5%AE%85%E7%94%B7.png",
+      "size": 1060,
+      "type": "image/png",
+      "parent_id": 5,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:09:39.389Z"
+    },
+    {
+      "id": 38,
+      "name": "CustomSkin.png",
+      "original_name": "CustomSkin.png",
+      "path": "files/CustomSkin.png",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/CustomSkin.png",
+      "size": 1060,
+      "type": "image/png",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:10:56.379Z"
+    },
+    {
+      "id": 39,
+      "name": "friends.json",
+      "original_name": "friends.json",
+      "path": "files/friends.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/friends.json",
+      "size": 328,
+      "type": "application/json",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:00.617Z"
+    },
+    {
+      "id": 40,
+      "name": "Global.ini",
+      "original_name": "Global.ini",
+      "path": "files/Global.ini",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Global.ini",
+      "size": 1904,
+      "type": "",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:04.358Z"
+    },
+    {
+      "id": 41,
+      "name": "LatestLaunch.bat",
+      "original_name": "LatestLaunch.bat",
+      "path": "files/LatestLaunch.bat",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/LatestLaunch.bat",
+      "size": 11030,
+      "type": "",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:08.402Z"
+    },
+    {
+      "id": 42,
+      "name": "libwebp.dll",
+      "original_name": "libwebp.dll",
+      "path": "files/libwebp.dll",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/libwebp.dll",
+      "size": 457728,
+      "type": "application/x-msdownload",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:13.720Z"
+    },
+    {
+      "id": 43,
+      "name": "Log5.txt",
+      "original_name": "Log5.txt",
+      "path": "files/Log5.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log5.txt",
+      "size": 727383,
+      "type": "text/plain",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:19.688Z"
+    },
+    {
+      "id": 44,
+      "name": "Playtime.json",
+      "original_name": "Playtime.json",
+      "path": "files/Playtime.json",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Playtime.json",
+      "size": 881,
+      "type": "application/json",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:23.590Z"
+    },
+    {
+      "id": 45,
+      "name": "Setup.ini",
+      "original_name": "Setup.ini",
+      "path": "files/Setup.ini",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Setup.ini",
+      "size": 64,
+      "type": "",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:27.978Z"
+    },
+    {
+      "id": 46,
+      "name": "Log4.txt",
+      "original_name": "Log4.txt",
+      "path": "files/Log4.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log4.txt",
+      "size": 51955,
+      "type": "text/plain",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:31.991Z"
+    },
+    {
+      "id": 47,
+      "name": "Log3.txt",
+      "original_name": "Log3.txt",
+      "path": "files/Log3.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log3.txt",
+      "size": 178780,
+      "type": "text/plain",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:37.289Z"
+    },
+    {
+      "id": 48,
+      "name": "Log2.txt",
+      "original_name": "Log2.txt",
+      "path": "files/Log2.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log2.txt",
+      "size": 149245,
+      "type": "text/plain",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:42.652Z"
+    },
+    {
+      "id": 49,
+      "name": "Log1.txt",
+      "original_name": "Log1.txt",
+      "path": "files/Log1.txt",
+      "url": "https://www.modelscope.cn/models/LSjian34/LSjian35_warehouse/resolve/master/files/Log1.txt",
+      "size": 49645,
+      "type": "text/plain",
+      "parent_id": 6,
+      "parent_type": "folder",
+      "created_at": "2026-12-16T05:11:46.710Z"
     }
   ],
   "nextId": {
     "project": 4,
-    "folder": 5,
-    "file": 34
+    "folder": 7,
+    "file": 52
   }
 }
